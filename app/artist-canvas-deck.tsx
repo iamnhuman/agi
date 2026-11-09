@@ -4,6 +4,7 @@ import {useEffect,useRef} from 'react';
 import {Pencil,ZoomIn,ZoomOut} from 'lucide-react';
 import {adminUrl,showLocalAdmin} from '@/client/config';
 import type {Artist} from '@/lib/types';
+import {createWebGLProgram} from '@/lib/webgl-program';
 import {layoutDeckName} from './deck-name-layout';
 import {materialHash} from './card-material';
 
@@ -95,24 +96,6 @@ void main(){
  if(tile.x==1.||tile.y==1.)color+=vec3(.01);
  outColor=vec4(color,1.);
 }`;
-
-function shader(gl:WebGL2RenderingContext,type:number,source:string){
- const compiled=gl.createShader(type);
- if(!compiled)throw Error('Shader unavailable');
- gl.shaderSource(compiled,source);gl.compileShader(compiled);
- if(!gl.getShaderParameter(compiled,gl.COMPILE_STATUS)){const reason=gl.getShaderInfoLog(compiled);gl.deleteShader(compiled);throw Error(reason||'Shader compile failed');}
- return compiled;
-}
-
-function program(gl:WebGL2RenderingContext,vertex:string,fragment:string){
- const result=gl.createProgram();
- if(!result)throw Error('WebGL program unavailable');
- const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
- gl.attachShader(result,vs);gl.attachShader(result,fs);gl.linkProgram(result);
- gl.deleteShader(vs);gl.deleteShader(fs);
- if(!gl.getProgramParameter(result,gl.LINK_STATUS)){const reason=gl.getProgramInfoLog(result);gl.deleteProgram(result);throw Error(reason||'WebGL link failed');}
- return result;
-}
 
 function accentFor(artist:Artist,showRatings:boolean):[number,number,number]{
  if(!showRatings)return [1,1,1];
@@ -426,7 +409,7 @@ export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{
    return()=>{cancelled=true;cancelAnimationFrame(frame);cleanEvents();images.forEach(image=>{image.onload=null;image.onerror=null;});};
   }
   let cardProgram:WebGLProgram,backgroundProgram:WebGLProgram;
-  try{cardProgram=program(gl,vertexSource,cardFragmentSource);backgroundProgram=program(gl,backgroundVertexSource,backgroundFragmentSource);}catch{cleanEvents();return;}
+  try{cardProgram=createWebGLProgram(gl,vertexSource,cardFragmentSource);backgroundProgram=createWebGLProgram(gl,backgroundVertexSource,backgroundFragmentSource);}catch{cleanEvents();return;}
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);
   const cardUniforms={center:gl.getUniformLocation(cardProgram,'uCenter'),size:gl.getUniformLocation(cardProgram,'uSize'),aspect:gl.getUniformLocation(cardProgram,'uAspect'),yaw:gl.getUniformLocation(cardProgram,'uYaw'),pitch:gl.getUniformLocation(cardProgram,'uPitch'),roll:gl.getUniformLocation(cardProgram,'uRoll'),resolution:gl.getUniformLocation(cardProgram,'uResolution'),texture:gl.getUniformLocation(cardProgram,'uTexture'),accent:gl.getUniformLocation(cardProgram,'uAccent'),focus:gl.getUniformLocation(cardProgram,'uFocus'),showRatings:gl.getUniformLocation(cardProgram,'uShowRatings'),pass:gl.getUniformLocation(cardProgram,'uPass')};

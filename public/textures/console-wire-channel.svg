@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 560" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="insulation">
+      <stop stop-color="#431413"/>
+      <stop offset=".36" stop-color="#c24b31"/>
+      <stop offset=".62" stop-color="#8d291b"/>
+      <stop offset="1" stop-color="#321112"/>
+    </linearGradient>
+    <linearGradient id="braid">
+      <stop stop-color="#171717"/>
+      <stop offset=".52" stop-color="#756659"/>
+      <stop offset="1" stop-color="#262120"/>
+    </linearGradient>
+    <linearGradient id="clamp" x2="0" y2="1">
+      <stop stop-color="#a79884"/>
+      <stop offset=".24" stop-color="#58524e"/>
+      <stop offset="1" stop-color="#231f20"/>
+    </linearGradient>
+    <path id="power" d="M21-5C21 27 8 33 8 72S18 124 17 159 8 196 9 235 20 286 19 322 10 359 10 396 17 444 15 480 9 530 11 565"/>
+    <path id="signal" d="M6-5C4 32 19 37 20 81S11 122 11 160 22 208 21 246 13 282 14 321 21 365 21 405 10 451 10 486 19 528 20 565"/>
+    <g id="saddle">
+      <rect x="2" width="24" height="10" rx="1.5" fill="#100c0c"/>
+      <rect x="3" y="1" width="22" height="7" rx="1" fill="url(#clamp)"/>
+      <path d="M5 2h18" stroke="#d4c1a2" opacity=".34"/>
+      <circle cx="6" cy="5" r="1.6" fill="#1a1515"/>
+      <circle cx="22" cy="5" r="1.6" fill="#1a1515"/>
+    </g>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <use href="#signal" stroke="#0b0808" stroke-width="6.8"/>
+    <use href="#signal" stroke="url(#braid)" stroke-width="4.6"/>
+    <use href="#signal" stroke="#201917" stroke-width="4" stroke-dasharray="1 4" opacity=".47"/>
+    <use href="#power" stroke="#0d0809" stroke-width="8.5"/>
+    <use href="#power" stroke="url(#insulation)" stroke-width="6"/>
+    <use href="#power" transform="translate(-1)" stroke="#e16c42" stroke-width=".85" opacity=".6"/>
+  </g>
+  <use href="#saddle" y="18"/>
+  <use href="#saddle" y="106"/>
+  <use href="#saddle" y="213"/>
+  <use href="#saddle" y="327"/>
+  <use href="#saddle" y="432"/>
+  <use href="#saddle" y="534"/>
+</svg>

@@ -2,6 +2,7 @@
 import {useEffect,useRef} from 'react';
 import {ArrowUpRight,ChevronsDown,RotateCw} from 'lucide-react';
 import AiConquerLogo from './ai-conquer-logo';
+import HoverSmoke from './hover-smoke';
 import {adminUrl,showLocalAdmin} from './config';
 
 function CommandSignalPanel(){
@@ -77,38 +78,46 @@ function CommandSignalPanel(){
 
 export default function CommandDeck({mode,total}:{mode:'catalog'|'videos';total:number}){
  const videos=mode==='videos';
+ const actionRef=useRef<HTMLAnchorElement>(null);
  return <header className="command-deck" aria-label="Главное меню архива">
   <div className="command-monitor">
    <div className="command-screen-bezel">
     <div className="command-screen">
      <img className="command-map" src="./radar-world-red.webp" alt="" aria-hidden="true" fetchPriority="high"/>
      <div className="command-sweep-field" aria-hidden="true">
-      <div className="command-battle-sweep">
-       <div className="command-battle-scene">
-        <img src="./radar-battlefield.webp" alt="" decoding="async" fetchPriority="low"/>
-        <img className="command-battle-landmarks" src="./radar-landmarks.webp" alt="" decoding="async"/>
+      <div className="command-sweep-window">
+       <div className="command-scan"/>
+       <div className="command-battle-sweep">
+        <div className="command-battle-scene">
+         <img className="command-battlefield" src="./radar-battlefield.webp" alt="" decoding="async" fetchPriority="low"/>
+         <div className="command-battle-landmarks">
+          <div className="command-landmark command-liberty">
+           <img src="./radar-landmarks.webp" alt="" decoding="async"/>
+          </div>
+          <div className="command-landmark command-msu">
+           <img src="./radar-landmarks.webp" alt="" decoding="async"/>
+          </div>
+         </div>
+        </div>
        </div>
+       <div className="command-radar"/>
       </div>
-      <div className="command-scan"/>
      </div>
-     <div className="command-radar" aria-hidden="true"/>
+     <HoverSmoke triggerRef={actionRef}/>
      <div className="command-screen-content">
       <AiConquerLogo/>
       <strong className="command-screen-caption">{videos?'АРХИВ РАБОТ':'АРТИСТЫ · ПРОЕКТЫ · МЕДИА'}</strong>
      </div>
      <div className="command-screen-action">
-      <a href={videos?'#video-archive':'#catalog'}>
+      <a ref={actionRef} href={videos?'#video-archive':'#catalog'}>
        {videos?'К ЛЕНТЕ РАБОТ':'К КАТАЛОГУ'} <ChevronsDown size={16} aria-hidden="true"/>
       </a>
      </div>
     </div>
    </div>
-   <div className="command-monitor-base" aria-hidden="true">
-    {['left','right'].map(side=><div key={side} className={'command-vent-smoke command-vent-smoke--'+side}>
-     <i/><i/><i/><i/>
-    </div>)}
-   </div>
+   <div className="command-monitor-base" aria-hidden="true"/>
   </div>
+  <div className="command-cable-channel" aria-hidden="true"/>
   <aside className="command-console">
    <CommandSignalPanel/>
    <nav className="command-menu" aria-label="Разделы сайта">

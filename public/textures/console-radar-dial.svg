@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-500 -500 1000 1000">
+  <defs>
+    <path id="minor-ticks" d="M43.2-494.1 41.8-478.2 M86.1-488.5 83.4-472.7 M128.4-479.1 124.2-463.6 M169.6-466.1 161.1-442.6 M209.6-449.5 202.9-435 M248-429.5 240-415.7 M284.5-406.3 275.3-393.2 M318.8-380 308.5-367.7"/>
+    <path id="major-tick" d="M0-496v34"/>
+  </defs>
+  <g fill="none" stroke="#e94123">
+    <circle r="182" stroke-width="3" opacity=".54"/>
+    <circle r="265" stroke-width="1.5" opacity=".24"/>
+    <circle r="352" stroke-width="3.5" opacity=".67"/>
+    <path d="M-462 0H462 M0-462V462" stroke-width="2.5" opacity=".62"/>
+    <path d="M-326.7-326.7 326.7 326.7 M326.7-326.7-326.7 326.7" stroke-width="2.4" opacity=".49"/>
+  </g>
+  <g fill="none" stroke="#fa633c" stroke-linecap="round">
+    <g stroke-width="2.8" opacity=".68">
+      <use href="#minor-ticks"/>
+      <use href="#minor-ticks" transform="rotate(45)"/>
+      <use href="#minor-ticks" transform="rotate(90)"/>
+      <use href="#minor-ticks" transform="rotate(135)"/>
+      <use href="#minor-ticks" transform="rotate(180)"/>
+      <use href="#minor-ticks" transform="rotate(225)"/>
+      <use href="#minor-ticks" transform="rotate(270)"/>
+      <use href="#minor-ticks" transform="rotate(315)"/>
+    </g>
+    <g stroke-width="4.3" opacity=".91">
+      <use href="#major-tick"/>
+      <use href="#major-tick" transform="rotate(45)"/>
+      <use href="#major-tick" transform="rotate(90)"/>
+      <use href="#major-tick" transform="rotate(135)"/>
+      <use href="#major-tick" transform="rotate(180)"/>
+      <use href="#major-tick" transform="rotate(225)"/>
+      <use href="#major-tick" transform="rotate(270)"/>
+      <use href="#major-tick" transform="rotate(315)"/>
+    </g>
+  </g>
+  <g fill="#f85b33" opacity=".8" text-anchor="middle" dominant-baseline="central" font-family="monospace" font-size="23" font-weight="700">
+    <text transform="translate(22 -441)">000</text>
+    <text transform="rotate(45) translate(28 -442)">045</text>
+    <text transform="rotate(90) translate(30 -442)">090</text>
+    <text transform="rotate(135) translate(28 -442) rotate(180)">135</text>
+    <text transform="translate(28 441)">180</text>
+    <text transform="rotate(225) translate(28 -442) rotate(180)">225</text>
+    <text transform="rotate(270) translate(30 -442)">270</text>
+    <text transform="rotate(315) translate(28 -442)">315</text>
+  </g>
+</svg>

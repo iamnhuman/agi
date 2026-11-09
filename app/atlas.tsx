@@ -15,6 +15,7 @@ import {paintSignalScanlines,signalHash,signalRasterScale} from './signal-screen
 import {createPixelBubbleRenderer,PIXEL_BUBBLE_DURATION} from './pixel-bubble';
 import {resolveClientIp,type ClientIpStatus} from './client-signal';
 import CommandDeck from '@/client/command-deck';
+import HoverSmoke from '@/client/hover-smoke';
 
 const cuneiformGlyphs=[
   ...Array.from({length:96},(_,index)=>String.fromCodePoint(0x12000+index)),
@@ -487,6 +488,7 @@ async function refresh(){try{const r=await fetch(catalogUrl,{cache:'no-store'});
 useEffect(()=>{const onFocus=()=>refresh();window.addEventListener('focus',onFocus);return ()=>window.removeEventListener('focus',onFocus);},[]);
 const [section,setSection]=useState('all'),[q,setQ]=useState(''),[view,setView]=useState('grid'),[kind,setKind]=useState('all'),[rating,setRating]=useState('all'),[sortMode,setSortMode]=useState<'posting'|'random'>('posting'),[shuffleSeed,setShuffleSeed]=useState(0);
 const [showRatings,setShowRatings]=useState(true);
+const smokeGridRef=useRef<HTMLDivElement>(null);
 function toggleRatings(){setShowRatings(visible=>!visible);setRating('all');}
 const [deckZoom,setDeckZoom]=useState(1.1);
 const changeDeckZoom=(step:number)=>setDeckZoom(current=>Math.round(Math.max(.4,Math.min(1.5,current+step))*100)/100);
@@ -547,7 +549,7 @@ return <>
 <div className="catalog-type-radios" role="radiogroup" aria-label="Тип записей">{[['all','Все'],['artist','Артисты'],['media','Медиа'],['collective','Проекты']].map(([id,label])=><label key={id} className={kind===id?'is-active':''}><input type="radio" name="catalog-kind" value={id} checked={kind===id} onChange={()=>setKind(id)}/><span>{label}</span></label>)}</div>
 <div className="catalog-tag-filter" data-ratings-visible={showRatings}><CatalogRatingToggle visible={showRatings} onToggle={toggleRatings}/>{showRatings?<div className="catalog-type-radios" role="radiogroup" aria-label="Рейтинг тегов">{[['all','Все'],['A','A'],['AA','AA'],['AAA','AAA'],['AAA+','AAA+']].map(([id,label])=><label key={id} className={rating===id?'is-active':''}><input type="radio" name="catalog-rating" value={id} checked={rating===id} onChange={()=>setRating(id)}/><span>{label}</span></label>)}</div>:<small className="catalog-tags-disabled" role="status">ОТКЛЮЧЕНЫ</small>}</div>
 </div>
- </div></div></div>{view==='names'?<ArtistNameFlow artists={artists} showRatings={showRatings}/>:view==='map'?<ArtistMap artists={artists} sections={sections} showRatings={showRatings}/>:view==='deck'?<ArtistCanvasDeck artists={artists} zoom={deckZoom} onZoomStep={changeDeckZoom} showRatings={showRatings}/>:<div className={view==='list'?'artist-list':'artist-grid'} data-size={view==='grid'?cardSize:listSize}>{artists.map((a,i)=>
+ </div></div></div>{view==='names'?<ArtistNameFlow artists={artists} showRatings={showRatings}/>:view==='map'?<ArtistMap artists={artists} sections={sections} showRatings={showRatings}/>:view==='deck'?<ArtistCanvasDeck artists={artists} zoom={deckZoom} onZoomStep={changeDeckZoom} showRatings={showRatings}/>:<div ref={view==='grid'?smokeGridRef:undefined} className={view==='list'?'artist-list':'artist-grid artist-grid--smoke'} data-size={view==='grid'?cardSize:listSize}>{artists.map((a,i)=>
 <article className="artist-card" data-rating={showRatings?a.rating||'A':'none'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id} onPointerMove={trackDossierPointer} onPointerLeave={resetDossierPointer}>
 <div className={'art art-'+i%8}>
 <span className="art-index">{String(i+1).padStart(3,'0')}</span>
@@ -575,7 +577,7 @@ return <>
 {view==='list'&&<><DossierInstruments id={a.id} registry/><span className="list-source-cue" aria-hidden="true"><ArrowUpRight size={14}/></span></>}
 {view!=='deck'&&<a className="card-hit-area" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={"Открыть источник: "+a.name}/>}
 {showLocalAdmin&&view!=='grid'&&<a className="card-edit" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}
-</article>)}</div>}{!artists.length&&view!=='deck'&&<p className="empty">Сигнал не обнаружен. Измените запрос или фильтр.</p>}</section>
+</article>)}{view==='grid'&&<HoverSmoke triggerRef={smokeGridRef} cards/>}</div>}{!artists.length&&view!=='deck'&&<p className="empty">Сигнал не обнаружен. Измените запрос или фильтр.</p>}</section>
 </main>
 <ToyotaFooter/>
 </>;
