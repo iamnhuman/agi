@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useRef,type RefObject} from 'react';
+import {materialHash} from '@/app/card-material';
 import {createWebGLProgram} from '@/lib/webgl-program';
 
 const vertexSource=`#version 300 es
@@ -20,6 +21,7 @@ uniform float uTime;
 uniform float uAmount;
 uniform float uReach;
 uniform bool uSinglePlume;
+uniform vec4 uCardPlume; // Noise seed, drift, taper and density.
 out vec4 outColor;
 
 float hash(vec2 point){
@@ -52,17 +54,19 @@ vec4 cardSmoke(vec2 uv){
  float x=(uv.x-.5)/.56;
  float y=uv.y;
  if(y>uReach+.15)return vec4(0.);
+ vec2 origin=uCardPlume.x*vec2(59.,103.);
  float time=uTime*1.6;
- float curl=noise(vec2(x*4.5,y*4.6-time))-.5;
- float air=x-.13*y*y-curl*(.04+.26*y);
- float width=.82-.23*smoothstep(.54,1.,y);
+ float curl=noise(vec2(x*4.5,y*4.6-time)+origin)-.5;
+ float air=x-uCardPlume.y*y*y-curl*(.04+.26*y);
+ float width=.82-uCardPlume.z*smoothstep(.25,1.,y);
  float edgeFade=smoothstep(0.,.075,min(uv.x,1.-uv.x));
  float coverage=(1.-smoothstep(width-.12,width+.12,abs(air)))*edgeFade;
- float fog=smoothstep(.22,.71,cloud(vec2(air*7.,y*6.2-time)));
+ float detail=mix(5.5,8.5,uCardPlume.x);
+ float fog=smoothstep(.22,.71,cloud(vec2(air*detail,y*6.2-time)+origin));
  float envelope=smoothstep(0.,.17,y)*(1.-smoothstep(.54,1.,y));
- float frontHeight=uReach+(noise(vec2(x*3.5,time*.52))-.5)*.18;
+ float frontHeight=uReach+(noise(vec2(x*3.5,time*.52)+origin)-.5)*.18;
  float front=1.-smoothstep(frontHeight-.15,frontHeight+.05,y);
- float alpha=uAmount*front*envelope*coverage*mix(.33,1.,fog)*.82;
+ float alpha=uAmount*front*envelope*coverage*mix(.33,1.,fog)*uCardPlume.w;
  vec3 smoke=mix(vec3(.51,.46,.44),vec3(.84,.81,.76),fog);
  return vec4(smoke,alpha);
 }
@@ -79,9 +83,9 @@ vec2 traceSmoke(vec2 p,float age){
 }
 vec4 radarSmoke(vec2 uv){
  // Use the same elliptical corners as the CRT so the current follows its rim.
- const float radius=.34;
- float corner=max(0.,1.-min(uv.y,1.-uv.y)/radius);
- float wall=radius*(1.-sqrt(max(0.,1.-corner*corner)));
+ vec2 radius=uv.y<.5 ? vec2(.19,.21) : vec2(.25,.20);
+ float corner=max(0.,1.-min(uv.y,1.-uv.y)/radius.y);
+ float wall=radius.x*(1.-sqrt(max(0.,1.-corner*corner)));
  if(uv.x<wall||uv.x>1.-wall)return vec4(0.);
  vec2 p=vec2((uv.x-wall)/(1.-2.*wall),uv.y);
  float phase=fract(uTime*.72);
@@ -119,7 +123,11 @@ function createSmokeRenderer(canvas:HTMLCanvasElement,singlePlume:boolean){
  const time=gl.getUniformLocation(program,'uTime');
  const amount=gl.getUniformLocation(program,'uAmount');
  const reach=gl.getUniformLocation(program,'uReach');
+ const cardPlume=gl.getUniformLocation(program,'uCardPlume');
  return {
+  setCardPlume(seed:number,drift:number,taper:number,density:number){
+   gl.uniform4f(cardPlume,seed,drift,taper,density);
+  },
   draw(seconds:number,density:number,height:number){
    gl.uniform1f(time,seconds);
    gl.uniform1f(amount,density);
@@ -157,13 +165,20 @@ export default function HoverSmoke({triggerRef,cards=false}:{triggerRef:RefObjec
    layer.style.transform=`translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
    layer.style.width=`${bounds.width.toFixed(1)}px`;
   };
+  const setTarget=(next:HTMLElement|null)=>{
+   if(cards){
+    target?.removeAttribute('data-smoke-source');
+    next?.setAttribute('data-smoke-source','');
+   }
+   target=next;
+  };
   const clear=()=>{
    window.cancelAnimationFrame(frame);
    frame=0;previous=0;amount=0;reach=0;
    renderer?.clear();
   };
   const leave=()=>{hovering=false;delete layer.dataset.active;};
-  const reset=()=>{leave();clear();target=null;};
+  const reset=()=>{leave();clear();setTarget(null);};
   const tick=(now:number)=>{
    frame=0;
    if(!target||!trigger.contains(target)){reset();return;}
@@ -179,16 +194,25 @@ export default function HoverSmoke({triggerRef,cards=false}:{triggerRef:RefObjec
    frame=window.requestAnimationFrame(tick);
   };
   const start=(next:HTMLElement)=>{
-   if(target!==next)clear();
-   target=next;
+   if(target!==next){clear();setTarget(next);}
    hovering=true;
    layer.dataset.active='true';
    amount=Math.max(amount,cards ? .56 : .44);
    reach=Math.max(reach,cards ? .54 : .42);
-   if(cards)position(next);
    if(renderer===undefined){
     try{renderer=createSmokeRenderer(canvas,cards);}catch{renderer=null;}
     if(renderer)layer.dataset.shader='ready';
+   }
+   if(cards){
+    const seed=materialHash(next.dataset.smokeId??'');
+    const drift=((seed&255)/255-.5)*.84;
+    const taper=.13+((seed>>>8)&255)/255*.26;
+    const density=.66+((seed>>>16)&255)/255*.31;
+    renderer?.setCardPlume(seed/0x100000000,drift,taper,density);
+    layer.style.setProperty('--smoke-drift',String(drift));
+    layer.style.setProperty('--smoke-density',String(density));
+    layer.style.setProperty('--smoke-width',`${104-taper*36}%`);
+    position(next);
    }
    if((renderer||cards)&&!frame){
     renderer?.draw(seconds,amount,reach);
@@ -206,10 +230,11 @@ export default function HoverSmoke({triggerRef,cards=false}:{triggerRef:RefObjec
   const visibility=()=>{if(document.hidden)reset();};
   const lost=(event:Event)=>{
    event.preventDefault();
-   clear();
    renderer=null;
    delete layer.dataset.shader;
-   if(hovering&&cards)frame=window.requestAnimationFrame(tick);
+   if(!hovering){reset();return;}
+   clear();
+   if(cards)frame=window.requestAnimationFrame(tick);
   };
   const restored=()=>{
    renderer=undefined;

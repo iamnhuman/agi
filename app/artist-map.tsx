@@ -84,5 +84,14 @@ export default function ArtistMap({artists,sections,showRatings}:{artists:Artist
  {nodes.map(({artist,x,y,cx,cy})=><line key={'line'+artist.id} x1={cx} y1={cy} x2={x} y2={y} stroke={artist.section==='world'?'#8dba5533':'#a18abe33'}/>)}
  {groups.map(group=><g key={`${group.kind}-${group.section.id}`}><circle cx={group.cx} cy={group.cy} r="31" fill="#17200f" stroke="#93b866"/><text x={group.cx} y={group.cy+5} textAnchor="middle" fill="#d5e8bc" fontSize="14">{group.section.name.slice(0,18)}</text><text className="map-group-count" x={group.cx} y={group.cy+54} textAnchor="middle">{group.members.length} {group.kind==='artist'?'АРТИСТОВ':group.kind==='media'?'МЕДИА':'ПРОЕКТОВ'}</text></g>)}
  {nodes.map(({artist,x,y,labelX,labelY,labelAnchor},index)=><g className="map-entry" key={artist.id}><a data-node="true" className="map-node" href={artist.url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть источник: ${artist.name}`}><circle cx={x} cy={y} r="16" fill="transparent"/><circle cx={x} cy={y} r={index%7===0?10:7} fill="none" stroke={ratingColor(artist.rating,showRatings)} strokeWidth="1.5"/><circle cx={x} cy={y} r={index%7===0?6:3.5} fill={ratingColor(artist.rating,showRatings)}/><text x={labelX} y={labelY} textAnchor={labelAnchor} fill={ratingColor(artist.rating,showRatings)} stroke="#101510" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" fontSize="10">{artist.name}</text></a>{showLocalAdmin&&<a data-node="true" className="map-entry-edit" href={`${adminUrl}/?edit=${encodeURIComponent(artist.id)}#catalog`} aria-label={`Редактировать ${artist.name}`}><rect x={x-12} y={y-39} width="24" height="24" rx="3"/><Pencil x={x-6} y={y-33} width={12} height={12} aria-hidden="true"/></a>}</g>)}
- </g></svg><div className="map-controls"><button aria-label="Приблизить" onClick={()=>setZoom(value=>Math.min(3,value+.25))}><Plus size={18}/></button><span>{Math.round(zoom*100)}%</span><button aria-label="Отдалить" onClick={()=>setZoom(value=>Math.max(.5,value-.25))}><Minus size={18}/></button><button aria-label="Сбросить карту" onClick={()=>{setZoom(1);setPan({x:0,y:0});}}><RotateCcw size={16}/></button></div><p className="map-caption">Тактическая карта ИИ-сцены: артисты, медиа и проекты по секторам</p></div></div>;
+ </g></svg>
+ <div className="map-footer">
+  <p className="map-caption">Тактическая карта ИИ-сцены: артисты, медиа и проекты по секторам</p>
+  <div className="map-controls">
+   <button aria-label="Приблизить" onClick={()=>setZoom(value=>Math.min(3,value+.25))}><Plus size={18}/></button>
+   <span>{Math.round(zoom*100)}%</span>
+   <button aria-label="Отдалить" onClick={()=>setZoom(value=>Math.max(.5,value-.25))}><Minus size={18}/></button>
+   <button aria-label="Сбросить карту" onClick={()=>{setZoom(1);setPan({x:0,y:0});}}><RotateCcw size={16}/></button>
+  </div>
+ </div></div></div>;
 }

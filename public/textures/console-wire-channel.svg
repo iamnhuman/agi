@@ -1,43 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 560" preserveAspectRatio="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 600" preserveAspectRatio="none">
   <defs>
-    <linearGradient id="insulation">
-      <stop stop-color="#431413"/>
-      <stop offset=".36" stop-color="#c24b31"/>
-      <stop offset=".62" stop-color="#8d291b"/>
-      <stop offset="1" stop-color="#321112"/>
+    <linearGradient id="steel">
+      <stop stop-color="#252a2c"/>
+      <stop offset=".38" stop-color="#838b8a"/>
+      <stop offset=".66" stop-color="#62696a"/>
+      <stop offset="1" stop-color="#272d30"/>
     </linearGradient>
-    <linearGradient id="braid">
-      <stop stop-color="#171717"/>
-      <stop offset=".52" stop-color="#756659"/>
-      <stop offset="1" stop-color="#262120"/>
+    <linearGradient id="clip" x2="0" y2="1">
+      <stop stop-color="#88817b"/>
+      <stop offset=".28" stop-color="#4b4646"/>
+      <stop offset="1" stop-color="#1b1719"/>
     </linearGradient>
-    <linearGradient id="clamp" x2="0" y2="1">
-      <stop stop-color="#a79884"/>
-      <stop offset=".24" stop-color="#58524e"/>
-      <stop offset="1" stop-color="#231f20"/>
-    </linearGradient>
-    <path id="power" d="M21-5C21 27 8 33 8 72S18 124 17 159 8 196 9 235 20 286 19 322 10 359 10 396 17 444 15 480 9 530 11 565"/>
-    <path id="signal" d="M6-5C4 32 19 37 20 81S11 122 11 160 22 208 21 246 13 282 14 321 21 365 21 405 10 451 10 486 19 528 20 565"/>
-    <g id="saddle">
-      <rect x="2" width="24" height="10" rx="1.5" fill="#100c0c"/>
-      <rect x="3" y="1" width="22" height="7" rx="1" fill="url(#clamp)"/>
-      <path d="M5 2h18" stroke="#d4c1a2" opacity=".34"/>
-      <circle cx="6" cy="5" r="1.6" fill="#1a1515"/>
-      <circle cx="22" cy="5" r="1.6" fill="#1a1515"/>
+    <path id="return" d="M37 115C23 119 15 132 15 157v79l-1 38 2 124-1 94c0 45 1 78 20 94"/>
+    <path id="power" d="M33 93C24 106 12 112 9 137 6 162 10 204 9 236l-1 45 1 63-1 86 1 105c0 31-1 49-7 68"/>
+    <g id="keeper">
+      <path d="M-2 0h16l4 2v7l-4 2H-2z" fill="#0c090b"/>
+      <path d="M-2 1h16l2 2v5l-2 2H-2z" fill="url(#clip)"/>
+      <path d="M1 2h12" stroke="#a19b90" stroke-opacity=".30"/>
+      <circle cx="13" cy="5.5" r="1.55" fill="#161316" stroke="#6e6662" stroke-width=".55"/>
+    </g>
+    <g id="coupler">
+      <rect x="-5" y="-6" width="10" height="12" rx="1.5" fill="#0e1214"/>
+      <rect x="-4" y="-4.5" width="8" height="9" rx="1" fill="url(#steel)"/>
+      <path d="M-3.5 3h7" stroke="#343b3e" stroke-width=".8"/>
     </g>
   </defs>
-  <g fill="none" stroke-linecap="round">
-    <use href="#signal" stroke="#0b0808" stroke-width="6.8"/>
-    <use href="#signal" stroke="url(#braid)" stroke-width="4.6"/>
-    <use href="#signal" stroke="#201917" stroke-width="4" stroke-dasharray="1 4" opacity=".47"/>
-    <use href="#power" stroke="#0d0809" stroke-width="8.5"/>
-    <use href="#power" stroke="url(#insulation)" stroke-width="6"/>
-    <use href="#power" transform="translate(-1)" stroke="#e16c42" stroke-width=".85" opacity=".6"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#return" stroke="#0f0708" stroke-width="6.4"/>
+    <use href="#return" stroke="#551616" stroke-width="4.5"/>
+    <use href="#return" transform="translate(-.8)" stroke="#aa3824" stroke-width="1.3"/>
+    <use href="#power" stroke="#100709" stroke-width="9.7"/>
+    <use href="#power" stroke="#63201a" stroke-width="7.2"/>
+    <use href="#power" transform="translate(-.55)" stroke="#a83421" stroke-width="4.4"/>
+    <use href="#power" transform="translate(-1.55)" stroke="#e85b2a" stroke-width="1.5" opacity=".76"/>
   </g>
-  <use href="#saddle" y="18"/>
-  <use href="#saddle" y="106"/>
-  <use href="#saddle" y="213"/>
-  <use href="#saddle" y="327"/>
-  <use href="#saddle" y="432"/>
-  <use href="#saddle" y="534"/>
+  <use href="#coupler" transform="translate(24 104) rotate(41)"/>
+  <use href="#coupler" transform="translate(25.2 122) rotate(44) scale(.76)"/>
+  <use href="#coupler" transform="translate(26 575) rotate(-30) scale(.84)"/>
+  <use href="#keeper" y="147"/>
+  <use href="#keeper" y="218"/>
+  <use href="#keeper" y="292"/>
+  <use href="#keeper" y="371"/>
+  <use href="#keeper" y="445"/>
+  <use href="#keeper" y="520"/>
+  <use href="#keeper" y="567"/>
 </svg>

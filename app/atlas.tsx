@@ -7,6 +7,7 @@ import ArtistCanvasDeck from './artist-canvas-deck';
 import CatalogRatingToggle from './catalog-rating-toggle';
 import {cardMaterial} from './card-material';
 import DossierInstruments,{trackDossierPointer,resetDossierPointer} from './dossier-instruments';
+import {DossierCasework,DossierMachine,dossierChassis,TransportWing} from './archive-hardware';
 import {defaultSections,type Artist,type Section} from '@/lib/types';
 import {matchesArtistSearch} from '@/lib/artist-search';
 import {ArrowUpRight, Search, Grid2X2, List, Network, Layers3, Pencil, Radio, UsersRound, Shuffle, ListOrdered, RotateCcw, Type, Menu, X} from 'lucide-react';
@@ -272,6 +273,7 @@ function ArtistTicker({name}:{name:string}){
 }
 
 export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
+ const footerRef=useRef<HTMLElement>(null);
  const [signalOpen,setSignalOpen]=useState(false);
  const [bubbleActive,setBubbleActive]=useState(false);
  const bubbleCanvasRef=useRef<HTMLCanvasElement>(null);
@@ -280,6 +282,14 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
  const telemetryRef=useRef<string[]>([]);
  const telemetryCursorRef=useRef(0);
  const [consoleState,setConsoleState]=useState<SignalConsoleState>({lines:[],line:0,chars:0,pause:0});
+ useEffect(()=>{
+  const footer=footerRef.current;if(!footer)return;
+  let visible=false;
+  const update=()=>{footer.dataset.transportRunning=String(visible&&!document.hidden);};
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();});
+  observer.observe(footer);document.addEventListener('visibilitychange',update);
+  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);};
+ },[]);
  useLayoutEffect(()=>{
   if(!signalOpen)return;
   const root=document.documentElement,body=document.body;
@@ -400,7 +410,7 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
   onBlur:()=>setSignalOpen(false),
   onKeyDown:(event:React.KeyboardEvent<HTMLElement>)=>{if(event.key==='Escape')setSignalOpen(false);},
  };
- const toyotaMarkContent=<><svg viewBox="0 0 60 40" aria-hidden="true" shapeRendering="crispEdges">{toyotaPixelRuns.map(({x,y,width})=><rect key={`${x}-${y}`} x={x} y={y} width={width} height="1"/>)}</svg><svg className="toyota-wordmark" viewBox="0 0 60 9" aria-hidden="true" shapeRendering="crispEdges">{toyotaWordRuns.map(({x,y})=><rect key={`${x}-${y}`} x={x} y={y} width="1" height="1"/>)}</svg><span className="toyota-signal-prompt" aria-hidden="true">{homeHref?'НА ГЛАВНУЮ':'АКТИВИРОВАТЬ СИГНАЛ'}</span></>;
+ const toyotaMarkContent=<><svg viewBox="0 0 60 40" aria-hidden="true" shapeRendering="crispEdges">{toyotaPixelRuns.map(({x,y,width})=><rect key={`${x}-${y}`} x={x} y={y} width={width} height="1"/>)}</svg><svg className="toyota-wordmark" viewBox="0 0 60 9" aria-hidden="true" shapeRendering="crispEdges">{toyotaWordRuns.map(({x,y})=><rect key={`${x}-${y}`} x={x} y={y} width="1" height="1"/>)}</svg><span className="toyota-signal-prompt" aria-hidden="true">{homeHref?'НА ГЛАВНУЮ':'ОТКРЫТЬ ПАСХАЛКУ'}</span></>;
  const transmission=signalOpen?createPortal(<div className="manifesto manifesto-overlay" data-open="true">
   <div id="toyota-transmission" className="manifesto-transmission">
    <SignalRain active={signalOpen}/>
@@ -415,14 +425,14 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
    </div>
   </div>
  </div>,document.body):null;
- return <><footer className="command-footer">
-  <div className="command-footer-rail"><span>AI CULTURE // ARCHIVE SYSTEM</span><span className="command-footer-status"><i aria-hidden="true"/>СИГНАЛ ГОТОВ</span></div>
-  <div className="command-footer-hardware" aria-hidden="true"><div className="command-footer-vent"/><div className="command-footer-backplate"/><div className="command-footer-vent"/></div>
-  <div className="command-footer-rail command-footer-rail--bottom"><span>КОНЕЦ АРХИВА</span><span>СЕКТОР 01 / ИИЗМ</span></div>
+ return <><footer ref={footerRef} className="command-footer command-footer--transport" data-signal-open={signalOpen}>
+  <div className="command-footer-rail"><span className="transport-title">КОНЕЦ ЛЕНТЫ</span><span className="transport-brand"><i aria-hidden="true"/>ИИЗМ</span></div>
+  <div className="footer-transport" aria-hidden="true"><TransportWing/><span className="transport-bridge"><i/><i/><i/></span><TransportWing right/></div>
+  <div className="command-footer-rail command-footer-rail--bottom"><span className="transport-credit">СОБРАНО ЧЕЛОВЕКОМ</span><button className="footer-return" type="button" onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>К НАЧАЛУ <span aria-hidden="true">↑</span></button></div>
   <div className="manifesto" data-open={signalOpen}>
   <div className="toyota-mark-frame">
   <div className="manifesto-zalgo" data-play={bubbleActive} style={{'--bubble-duration':`${PIXEL_BUBBLE_DURATION}ms`} as React.CSSProperties} aria-hidden="true"><canvas ref={bubbleCanvasRef} className="comic-bubble-canvas" width="300" height="100"/></div>
-  {homeHref?<a {...toyotaMarkProps} href={homeHref} aria-label="Toyota: перейти на главную">{toyotaMarkContent}</a>:<button {...toyotaMarkProps} type="button" aria-label="Toyota: показать сигнал" onClick={()=>{if(window.matchMedia('(hover: none)').matches)setSignalOpen(open=>!open);else setSignalOpen(true);}}>{toyotaMarkContent}</button>}
+  {homeHref?<a {...toyotaMarkProps} href={homeHref} aria-label="Toyota: перейти на главную">{toyotaMarkContent}</a>:<button {...toyotaMarkProps} type="button" aria-label="Toyota: открыть пасхалку" onClick={()=>{if(window.matchMedia('(hover: none)').matches)setSignalOpen(open=>!open);else setSignalOpen(true);}}>{toyotaMarkContent}</button>}
   </div>
  </div></footer>{transmission}</>;
 }
@@ -550,7 +560,8 @@ return <>
 <div className="catalog-tag-filter" data-ratings-visible={showRatings}><CatalogRatingToggle visible={showRatings} onToggle={toggleRatings}/>{showRatings?<div className="catalog-type-radios" role="radiogroup" aria-label="Рейтинг тегов">{[['all','Все'],['A','A'],['AA','AA'],['AAA','AAA'],['AAA+','AAA+']].map(([id,label])=><label key={id} className={rating===id?'is-active':''}><input type="radio" name="catalog-rating" value={id} checked={rating===id} onChange={()=>setRating(id)}/><span>{label}</span></label>)}</div>:<small className="catalog-tags-disabled" role="status">ОТКЛЮЧЕНЫ</small>}</div>
 </div>
  </div></div></div>{view==='names'?<ArtistNameFlow artists={artists} showRatings={showRatings}/>:view==='map'?<ArtistMap artists={artists} sections={sections} showRatings={showRatings}/>:view==='deck'?<ArtistCanvasDeck artists={artists} zoom={deckZoom} onZoomStep={changeDeckZoom} showRatings={showRatings}/>:<div ref={view==='grid'?smokeGridRef:undefined} className={view==='list'?'artist-list':'artist-grid artist-grid--smoke'} data-size={view==='grid'?cardSize:listSize}>{artists.map((a,i)=>
-<article className="artist-card" data-rating={showRatings?a.rating||'A':'none'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id} onPointerMove={trackDossierPointer} onPointerLeave={resetDossierPointer}>
+<article className="artist-card" data-chassis={view==='grid'?dossierChassis(a.id):undefined} data-smoke-id={view==='grid'?a.id:undefined} data-rating={showRatings?a.rating||'A':'none'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id} onPointerMove={trackDossierPointer} onPointerLeave={resetDossierPointer}>
+{view==='grid'&&<DossierCasework/>}
 <div className={'art art-'+i%8}>
 <span className="art-index">{String(i+1).padStart(3,'0')}</span>
 <div className="missing-avatar" role="img" aria-label="Аватарка отсутствует">
@@ -573,7 +584,7 @@ return <>
 </span>
 {a.kind==='collective'?<span className="list-kind-tag"><UsersRound size={11} aria-hidden="true"/>Проект</span>:a.kind==='media'?<span className="list-kind-tag"><Radio size={11} aria-hidden="true"/>Медиа</span>:null}
 </p>}
-</div>{view==='grid'&&<DossierInstruments id={a.id}/>}</div>
+</div>{view==='grid'&&<DossierMachine id={a.id}/>}</div>
 {view==='list'&&<><DossierInstruments id={a.id} registry/><span className="list-source-cue" aria-hidden="true"><ArrowUpRight size={14}/></span></>}
 {view!=='deck'&&<a className="card-hit-area" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={"Открыть источник: "+a.name}/>}
 {showLocalAdmin&&view!=='grid'&&<a className="card-edit" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}

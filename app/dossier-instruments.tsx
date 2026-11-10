@@ -3,10 +3,11 @@ import {materialHash} from './card-material';
 
 // Light positions 1, 4, 2, 6, 3, 7, 5 instead of sweeping left to right.
 const receiverLightSteps=[0,2,4,1,6,3,5];
-const instrumentVariants=['spectrum','waveform','scanner','dials'] as const;
-const specialInstrumentVariants=['radar','cascade','phase'] as const;
-type InstrumentVariant=typeof instrumentVariants[number]|typeof specialInstrumentVariants[number];
-const instrumentLayouts=['signal-first','target-first','matrix-last'] as const;
+const instrumentVariants=['spectrum','waveform','scanner','dials','radar','cascade','phase','bearing','tape','relay'] as const;
+type InstrumentVariant=typeof instrumentVariants[number];
+const instrumentLayouts=['signal-first','target-first','matrix-last','matrix-first','signal-last','target-signal-matrix'] as const;
+const matrixPanels=['grid','columns','orbit','ladder','banks'] as const;
+const instrumentCases=['rack','scope','radial','relay'] as const;
 const spectrumProfiles=[
  [3,5,8,10,8,5,3],[8,5,10,4,7,3,6],
  [3,8,5,10,6,9,4],[9,6,3,7,10,5,2],
@@ -16,10 +17,10 @@ const reticles=[
  {scale:'M11 3h16v16H11zM15 1v3M23 1v3M15 18v3M23 18v3M7 7h4M7 15h4M27 7h4M27 15h4',center:'M16 8h6v6h-6z'},
  {scale:'m19 1 10 5v10l-10 5-10-5V6zM19 1v4M19 17v4M9 6l4 2M25 14l4 2M9 16l4-2M25 8l4-2',center:'m19 7 4 7h-8z'},
  {scale:'M10 11a9 9 0 1 0 18 0 9 9 0 1 0-18 0M19 1v4M19 17v4M9 11h4M25 11h4M12 4l3 3M23 15l3 3',center:'M17 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0'},
-];
-const specialReticles=[
  {scale:'M8 3h22M8 19h22M11 1v4M19 1v3M27 1v4M11 17v4M19 18v3M27 17v4M7 11h5M26 11h5',center:'M15 7h8v8h-8zM16 11h6'},
  {scale:'m19 1 3 4 5 1 1 5-1 5-5 1-3 4-3-4-5-1-1-5 1-5 5-1zM7 11h4M27 11h4',center:'M15 8h8l-4 7z'},
+ {scale:'m19 1 12 10-12 10L7 11zM19 1v4M19 17v4M7 11h4M27 11h4',center:'M15 8h8v6h-8z'},
+ {scale:'M8 5h4v12H8M30 5h-4v12h4M12 3h14M12 19h14M16 3v3M22 3v3M16 16v3M22 16v3',center:'M17 9h4v4h-4z'},
 ];
 
 function lightStyle(index:number):CSSProperties{
@@ -27,6 +28,30 @@ function lightStyle(index:number):CSSProperties{
 }
 
 function ReceiverDisplay({variant,seed}:{variant:InstrumentVariant;seed:number}){
+ if(variant==='bearing'){
+  const marker=7+seed%43;
+  return <svg className="dossier-gauge" viewBox="0 0 56 18" fill="none">
+   <path className="dossier-dial-case" d="M2 4v9h52V4M2 16h52"/>
+   {receiverLightSteps.map((_,index)=><path className="dossier-scope-trace" key={index} style={lightStyle(index)}
+    d={`M${4+index*8} 13v-${index%3===0?6:3}`}/>)}
+   <path className="dossier-dial-needle" d={`M${marker-3} 2h6l-3 4zM${marker} 6v8`}/>
+  </svg>;
+ }
+ if(variant==='tape')return <svg className="dossier-gauge" viewBox="0 0 56 18" fill="none">
+  <path className="dossier-dial-case" d="M5 1h46v16H5zM20 7h16m-16 4h16"/>
+  {[14,42].map((center,index)=><g key={center}>
+   <circle className="dossier-scope-trace" style={lightStyle(index)} cx={center} cy="9" r="6"/>
+   <path className="dossier-dial-needle" d={`M${center} 5v4l-3 2M${center} 9l3 2`}
+    transform={`rotate(${(seed>>>(index*7))%120} ${center} 9)`}/>
+  </g>)}
+ </svg>;
+ if(variant==='relay')return <svg className="dossier-gauge" viewBox="0 0 56 18" fill="none">
+  <path className="dossier-dial-case" d="M4 4h13l5 4m12 0 5-4h13M4 14h13l5-4m12 0 5 4h13"/>
+  <rect className="dossier-dial-case" x="22" y="5" width="12" height="8"/>
+  <path className="dossier-scope-trace" style={lightStyle(0)} d={`M24 9h3l3 ${(seed&1)?-2:2}h2`}/>
+  {[[4,4],[4,14],[52,4],[52,14]].map(([x,y],index)=><circle key={index}
+   className={(seed>>>index)&1?'dossier-scope-trace':'dossier-dial-case'} style={lightStyle(index+1)} cx={x} cy={y} r="1.5"/>)}
+ </svg>;
  if(variant==='radar')return <svg className="dossier-radar" viewBox="0 0 56 20" fill="none">
   <g className="dossier-radar-grid"><circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="4"/><path d="M2 10h20M12 0v20M29 3h22M29 8h17M29 13h20M29 18h13M27 1v18"/></g>
   <path className="dossier-radar-sweep" d="M12 10V2l5 2" style={{'--radar-angle':`${seed%360}deg`} as CSSProperties}/>
@@ -96,13 +121,12 @@ export function resetDossierPointer(event:PointerEvent<HTMLElement>){
 
 export default function DossierInstruments({id,preview=false,registry=false}:{id:string;preview?:boolean;registry?:boolean}){
  const matrix=materialHash(id),seed=materialHash(id,0x83e1b769);
- // Keep the existing panels for two thirds of records; add rare hardware to the rest.
- const special=(seed>>>20)%3===0;
- const variant=special?specialInstrumentVariants[(seed>>>24)%specialInstrumentVariants.length]:instrumentVariants[seed%instrumentVariants.length];
- const layout=special&&(seed>>>18)%2===0?'matrix-first':instrumentLayouts[(seed>>>13)%instrumentLayouts.length];
- const reticle=special?specialReticles[(seed>>>5)%specialReticles.length]:reticles[(seed>>>5)%reticles.length];
- const matrixPanel=variant==='radar'?'orbit':variant==='cascade'?'ladder':variant==='phase'?'banks':'grid';
- return <span className={`dossier-instruments${preview?' dossier-instruments--preview':''}${registry?' dossier-instruments--registry':''}`} data-instrument={variant} data-instrument-layout={layout} data-instrument-panel={matrixPanel} aria-hidden="true">
+ const variant=instrumentVariants[seed%instrumentVariants.length];
+ const layout=instrumentLayouts[(seed>>>13)%instrumentLayouts.length];
+ const reticle=reticles[(seed>>>5)%reticles.length];
+ const matrixPanel=matrixPanels[(matrix>>>23)%matrixPanels.length];
+ const instrumentCase=instrumentCases[(seed>>>26)%instrumentCases.length];
+ return <span className={`dossier-instruments${preview?' dossier-instruments--preview':''}${registry?' dossier-instruments--registry':''}`} data-instrument={variant} data-instrument-layout={layout} data-instrument-panel={matrixPanel} data-instrument-case={instrumentCase} aria-hidden="true">
   <span className="dossier-receiver">
    <svg className="dossier-signal-glyph" viewBox="0 0 12 16" fill="none"><path d="M1 8h2l2-5 2 10 2-5h2M1 1h3M8 15h3"/></svg>
    <span className="dossier-signal-screen"><ReceiverDisplay variant={variant} seed={seed}/></span>

@@ -1,6 +1,39 @@
 {
   "artists": [
     {
+      "id": "05535a4a-ce45-4d3f-b810-16c683589fb8",
+      "kind": "collective",
+      "rating": "AA",
+      "name": "theaicreatorcommunity",
+      "url": "https://www.instagram.com/theaicreatorcommunity",
+      "platform": "Instagram",
+      "section": "world",
+      "image": "./avatars/upload-77ec745ef41583cb.webp",
+      "tags": ""
+    },
+    {
+      "id": "7835e768-d9a6-4c59-8a0c-1c2bfc178baf",
+      "kind": "artist",
+      "rating": "AA",
+      "name": "dododirects",
+      "url": "https://www.instagram.com/dododirects",
+      "platform": "Instagram",
+      "section": "world",
+      "image": "./avatars/upload-40c891f06ba33136.webp",
+      "tags": ""
+    },
+    {
+      "id": "490771a2-a641-4982-ac48-547e4a8ad687",
+      "kind": "artist",
+      "rating": "AA",
+      "name": "dariaz_aicreator",
+      "url": "https://www.instagram.com/dariaz_aicreator",
+      "platform": "Instagram",
+      "section": "world",
+      "image": "./avatars/upload-f38864b36d2ec580.webp",
+      "tags": ""
+    },
+    {
       "id": "e6a252e4-35cb-4a4b-9662-744a4fb5e988",
       "kind": "artist",
       "rating": "AA",
