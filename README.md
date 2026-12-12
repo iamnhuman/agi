@@ -37,7 +37,7 @@ npm start
 
 GitHub Pages размещает статический сайт. **Каталог работает на Pages без авторизации**, а **редактирование и импорт работают локально на порту 3334**. В публичной Pages-сборке ссылка на админку скрыта; никакие токены GitHub в браузере не нужны.
 
-GitHub Pages в этом репозитории публикует корень ветки `main`. Команда `npm run build:pages` собирает специальную статическую версию: JS, CSS и данные каталога встроены прямо в `index.html`, без `type="module"`, импортов из браузера и запроса к JSON-каталогу. Фотографии загружаются как обычные файлы из `public/avatars/`. Серверная часть и админка не нужны для просмотра. Исходный HTML для локальной разработки хранится отдельно в `site.html`.
+GitHub Pages публикует корень ветки `main`. Команда `npm run build:pages` собирает две самостоятельные страницы из шаблонов `site.html` и `brutalist-site.html`. В каждой встроены собственные JS и CSS. Обе страницы читают общий `catalog.json`, а фотографии загружаются из `public/avatars/`.
 
 Превью ссылок для Telegram и соцсетей задано метатегами Open Graph и Twitter Card в `site.html`. Картинка `public/social-preview-v1.jpg` — JPEG 1200×630 с картой и эмблемами США и СССР. Pages-сборка также копирует её в корень репозитория: метатеги используют публичный адрес `https://iamnhuman.github.io/agi/social-preview-v1.jpg`. При переносе на другой домен обновите абсолютные адреса в `site.html` и пересоберите сайт. Для публикации изменений превью включите в коммит `site.html`, `scripts/build.mjs`, обе копии картинки и пересобранный `index.html`.
 
@@ -45,7 +45,7 @@ GitHub Pages в этом репозитории публикует корень 
 
 ```sh
 npm run build:pages
-git add data/catalog.json public/avatars index.html catalog.json .nojekyll
+git add data/catalog.json public/avatars index.html brutalist.html catalog.json .nojekyll
 git commit -m "Update artist catalog"
 git push
 ```
@@ -78,7 +78,7 @@ npm run build:pages
 - `data/catalog.json` — все артисты и разделы.
 - `dist/local/` — сборка для двух локальных адресов.
 - `dist/pages/` — статическая сборка GitHub Pages.
-- `index.html`, `catalog.json` — опубликованная копия в корне репозитория.
+- `index.html`, `brutalist.html`, `catalog.json` — опубликованная копия в корне репозитория.
 
 Оба локальных сервера слушают только `127.0.0.1`, а запись разрешена только с адреса админки. Пароль при локальном запуске не нужен. Не используйте этот локальный сервер как публичную админку через туннели: для такого размещения потребуются отдельная авторизация и серверный хостинг.
 

@@ -1,8 +1,9 @@
 'use client';
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {siteUrl} from '@/client/config';
-import {Plus,Search,ArrowUpRight,Pencil,Trash2,Link2,LoaderCircle,RefreshCw,Radio,UsersRound,ChevronLeft,ChevronRight,ChevronDown} from 'lucide-react';
+import {Plus,ArrowUpRight,Pencil,Trash2,Link2,LoaderCircle,RefreshCw,Radio,UsersRound,ChevronLeft,ChevronRight,ChevronDown} from 'lucide-react';
 import AiConquerLogo from '@/client/ai-conquer-logo';
+import ArchiveSearch from '@/client/archive-search';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
@@ -10,7 +11,6 @@ import {Popover,PopoverTrigger,PopoverContent} from '@/components/ui/popover';
 import type {Artist,ArtistRating,Section} from '@/lib/types';
 import {matchesArtistSearch} from '@/lib/artist-search';
 import {completedProfileUrl} from '@/lib/profile-url.mjs';
-import {cardMaterial} from '@/app/card-material';
 const blank:Artist={kind:'artist',rating:'A',id:'',name:'',url:'',section:'world',platform:'Instagram',image:'',tags:''};
 const ADMIN_PAGE_SIZE=18;
 type AdminPage=number|'all';
@@ -172,10 +172,7 @@ export default function Admin(){
 <Plus size={18}/> Добавить запись</button>
 </div>{notice&&<p className="notice" role="status">{notice}</p>}{error&&<div className="error" role="alert">{error} <button onClick={load}>Повторить</button>
 </div>}<div className="admin-tools">
-<label className="input-search">
-<Search size={17}/>
-<input aria-label="Поиск записи" placeholder="Поиск" value={q} disabled={moving} onChange={e=>{resetPage();setQ(e.target.value);}}/>
-</label>
+<ArchiveSearch value={q} disabled={moving} onChange={value=>{resetPage();setQ(value);}}/>
 <div className="admin-view-controls">
 <div className="density-switch" role="group" aria-label="Размер карточек">
 {[{value:1,label:'Список',aria:'Список'},{value:6,label:'SM',aria:'Мелкие карточки'},{value:4,label:'MD',aria:'Карточки среднего размера'},{value:3,label:'LG',aria:'Крупные карточки'}].map(option=>
@@ -198,9 +195,9 @@ export default function Admin(){
 {!loading&&filtered.length>0&&<AdminPagination page={currentPage} pageCount={pageCount} first={first} last={last} total={filtered.length} onChange={changePage} placement="top"/>}
 </div>
 </div>
-<div ref={rowsRef} className={`admin-rows${columns===1?'':' admin-grid'}`} data-artwork="full" data-columns={columns} style={{'--admin-columns':columns} as CSSProperties}>{loading?<p className="empty">Загружаем коллекцию…</p>:visible.map((a,i)=>
-<div className="admin-row" ref={node=>{if(node)cardRefs.current.set(a.id,node);else cardRefs.current.delete(a.id);}} data-artist-id={a.id} data-moved={movedId===a.id||undefined} data-rating={a.rating||'A'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id}>
-<div className={'mini-art art-'+i%8}>
+<div ref={rowsRef} className={`admin-rows${columns===1?'':' admin-grid'}`} data-artwork="full" data-columns={columns} style={{'--admin-columns':columns} as CSSProperties}>{loading?<p className="empty">Загружаем коллекцию…</p>:visible.map(a=>
+<div className="admin-row" ref={node=>{if(node)cardRefs.current.set(a.id,node);else cardRefs.current.delete(a.id);}} data-artist-id={a.id} data-moved={movedId===a.id||undefined} data-rating={a.rating||'A'} data-kind={a.kind||'artist'} data-section={a.section} key={a.id}>
+<div className="mini-art">
 <div className="missing-avatar" role="img" aria-label="Аватарка отсутствует">
 <span aria-hidden="true">×</span>
 </div>{a.image&&<a className="admin-artwork-link" href={a.url||a.image} target="_blank" rel="noopener noreferrer" aria-label={`Открыть ${a.name} в новой вкладке`}><img src={a.image} alt={a.name} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none';}}/></a>}<div className="admin-art-badges">{a.kind==='collective'?<span className="record-type record-type--avatar"><UsersRound size={13} aria-hidden="true"/><span className="record-type-label">Проект</span></span>:a.kind==='media'?<span className="record-type record-type--avatar"><Radio size={13} aria-hidden="true"/><span className="record-type-label">Медиа</span></span>:null}<span className="art-badges"><span className={`rating-tag rating-${(a.rating||'A').toLowerCase()}`}>{a.rating||'A'}</span></span></div>

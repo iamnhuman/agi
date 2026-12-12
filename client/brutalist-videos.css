@@ -1,0 +1,60 @@
+.programme__years { font-variant-numeric: tabular-nums; }
+.programme__order {
+  justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 34px;
+  padding-inline: 11px; border: 1px solid var(--br-edge); border-radius: 99px; background: transparent;
+  color: var(--br-ink); font-size: .80rem;
+}
+.programme-month {
+  display: grid; grid-template-columns: clamp(8rem,15vw,16rem) minmax(0,1fr);
+  gap: 16px clamp(14px,2.4vw,38px); padding-block: 18px clamp(24px,3.5vw,60px); border-top: 1px solid var(--br-rule);
+}
+.programme-month__label { align-self: start; display: flex; align-items: flex-start; flex-direction: column; gap: 16px; }
+.programme-month__label h2 { margin: 0; font: 760 clamp(2.25rem,3.7vw,4.25rem)/.9 var(--br-display); letter-spacing: -.025em; text-transform: uppercase; scroll-margin-block-start: 12px; }
+.programme-month__label small { display: block; margin-block-start: 7px; color: var(--br-muted); font: 540 .75rem/1.2 var(--br-body); }
+.programme-month__label nav { display: flex; gap: 3px; }
+.programme-month__label button {
+  display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--br-edge);
+  border-radius: 50%; color: var(--br-ink); background: transparent;
+}
+.programme-month__label button:disabled { opacity: .32; }
+.programme-month__works { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,5.75rem),1fr)); align-items: start; gap: clamp(9px,1.15vw,20px); min-width: 0; }
+.programme-entry { aspect-ratio: 1 / var(--br-aspect,1.46); }
+.programme-entry__mark { pointer-events: none; }
+.programme-entry__work {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+  padding: 0; border: 0; border-radius: inherit; background: transparent;
+}
+.programme-entry__sources { min-height: 20px; }
+.programme-entry__sources time { font-variant-numeric: tabular-nums; }
+.programme-entry__sources a {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 27px; height: 25px; border-radius: 50%; color: #e8e5e5; text-decoration: none;
+}
+.programme-entry__sources .programme-entry__edit { margin-inline-start: auto; }
+.programme-entry__work:focus-visible { outline: 0; }
+.programme-entry:has(.programme-entry__work:focus-visible) { outline: 2px solid var(--br-accent); outline-offset: 2px; }
+.programme__footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--br-rule); color: var(--br-muted); font-size: .76rem; }
+.programme-dialog {
+  width: min(66rem,calc(100% - 24px)); max-width: none; max-height: 94dvh; margin: auto; padding: 0;
+  overflow: auto; border: 1px solid var(--br-edge); border-radius: 19px; color: var(--br-ink); background: #151519;
+}
+.programme-dialog::backdrop { background: rgb(4 4 7 / 85%); }
+.programme-dialog__heading, .programme-dialog__source { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(12px,1.8vw,24px); }
+.programme-dialog__heading h2 { margin: 0; font: 790 clamp(1.45rem,2.6vw,2.6rem)/1.05 var(--br-body); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.programme-dialog__heading button { flex: none; }
+.programme-dialog :is(iframe, video) { display: block; width: 100%; max-height: 69dvh; border: 0; background: black; }
+.programme-dialog iframe { aspect-ratio: 16 / 9; }
+.programme-dialog iframe[data-audio="true"] { height: 20rem; aspect-ratio: auto; }
+.programme-dialog__source { min-height: 44px; color: var(--br-muted); text-decoration: none; font-size: .82rem; }
+.programme-dialog__source:focus-visible { outline-offset: -3px; }
+.programme-dialog__error { padding: 12px; }
+@media (hover: hover) {
+  .programme-entry__sources a:hover, .programme-month__label button:enabled:hover, .programme__order:hover { background: #ffffff24; color: white; }
+  .programme-dialog__heading button:hover, .programme__more:hover { background: var(--br-accent); }
+}
+@media (max-width: 760px) {
+  .programme-month { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .programme-month__label { flex-direction: row; align-items: center; justify-content: space-between; }
+  .programme-month__label h2 { display: flex; align-items: baseline; gap: 8px; }
+  .programme-month__works { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

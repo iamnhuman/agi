@@ -235,7 +235,7 @@ function containsPoint(corners:CardPoint[],point:CardPoint){
  return sides.every(side=>side>=0)||sides.every(side=>side<=0);
 }
 
-export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{artists:Artist[];zoom:number;onZoomStep:(step:number)=>void;showRatings:boolean}){
+export default function ArtistCanvasDeck({artists,startIndex=0,zoom,onZoomStep,showRatings}:{artists:Artist[];startIndex?:number;zoom:number;onZoomStep:(step:number)=>void;showRatings:boolean}){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const editRef=useRef<HTMLAnchorElement>(null);
  const zoomRef=useRef(zoom),zoomStepRef=useRef(onZoomStep);
@@ -394,7 +394,7 @@ export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{
      const cardHeight=height*scene.sizeY*.89*viewportFit,cardWidth=height*scene.sizeX*.89*viewportFit;
      const x=width/2+dx*step-cardWidth/2,y=height/2+((row-(scene.rows-1)/2)*scene.rowStep)*height*.89/2-cardHeight/2;
      if(!images.has(index)&&artists[index].image){const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';image.onload=()=>{if(!cancelled)bitmaps.delete(index);};image.src=artists[index].image;images.set(index,image);}
-     if(!bitmaps.has(index))bitmaps.set(index,cardBitmap(artists[index],index,type,showRatings,images.get(index)?.complete?images.get(index):undefined,regionImages.get(artists[index].section)));
+     if(!bitmaps.has(index))bitmaps.set(index,cardBitmap(artists[index],startIndex+index,type,showRatings,images.get(index)?.complete?images.get(index):undefined,regionImages.get(artists[index].section)));
      const left=Math.round(x),top=Math.round(y),w=Math.round(cardWidth),h=Math.round(cardHeight);
      hitAreas.push({index,corners:[{x:left,y:top},{x:left+w,y:top},{x:left+w,y:top+h},{x:left,y:top+h}]});
      context.fillStyle='#000';context.fillRect(left+3,top+4,w,h);context.drawImage(bitmaps.get(index)!,left,top,w,h);
@@ -416,7 +416,7 @@ export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{
   const backgroundUniforms={motion:gl.getUniformLocation(backgroundProgram,'uMotion'),resolution:gl.getUniformLocation(backgroundProgram,'uResolution')};
   const textures=new Map<number,TextureRecord>();
   let type=typographyForLayout();
-  function upload(index:number,image?:HTMLImageElement){const record=textures.get(index);if(!record||cancelled)return;gl!.bindTexture(gl!.TEXTURE_2D,record.texture);gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,cardBitmap(artists[index],index,type,showRatings,image,regionImages.get(artists[index].section)));}
+  function upload(index:number,image?:HTMLImageElement){const record=textures.get(index);if(!record||cancelled)return;gl!.bindTexture(gl!.TEXTURE_2D,record.texture);gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,cardBitmap(artists[index],startIndex+index,type,showRatings,image,regionImages.get(artists[index].section)));}
   function textureFor(index:number){const cached=textures.get(index);if(cached)return cached.texture;const texture=gl!.createTexture();if(!texture)throw Error('Texture unavailable');gl!.bindTexture(gl!.TEXTURE_2D,texture);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_MIN_FILTER,gl!.NEAREST);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_MAG_FILTER,gl!.NEAREST);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_S,gl!.CLAMP_TO_EDGE);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_T,gl!.CLAMP_TO_EDGE);textures.set(index,{texture});upload(index);
    if(artists[index].image){const image=new Image();image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';image.onload=()=>{if(!cancelled)upload(index,image);};image.onerror=()=>{};image.src=artists[index].image;textures.get(index)!.image=image;}
    return texture;
@@ -463,7 +463,7 @@ export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{
   };
   frame=requestAnimationFrame(render);
   return()=>{cancelled=true;cancelAnimationFrame(frame);cleanEvents();textures.forEach(record=>{if(record.image){record.image.onload=null;record.image.onerror=null;}gl.deleteTexture(record.texture);});gl.deleteProgram(cardProgram);gl.deleteProgram(backgroundProgram);gl.deleteVertexArray(vao);};
- },[signature,showRatings]);
+ },[signature,startIndex,showRatings]);
  return <div className="canvas-deck-shell">
   <div className="canvas-deck-header"><span>АРХИВ ДОСЬЕ</span><span className="canvas-deck-count">ЗАПИСЕЙ: {artists.length}</span>
    <div className="deck-zoom-controls" role="group" aria-label="Масштаб 3D-колоды">
@@ -478,6 +478,6 @@ export default function ArtistCanvasDeck({artists,zoom,onZoomStep,showRatings}:{
    <div className="canvas-deck-stage canvas-deck-empty" role="status">Сигнал не обнаружен. Измените запрос или фильтр.</div>}
   {showLocalAdmin&&artists.length>0&&<a ref={editRef} className="canvas-deck-edit" href={`${adminUrl}/#catalog`} aria-label="Редактировать досье" title="Редактировать досье" tabIndex={-1}><Pencil size={17} aria-hidden="true"/></a>}
   <div className="canvas-deck-status"><span><i aria-hidden="true"/> КАТАЛОГ</span><span>КЛИК — ОТКРЫТЬ · ← → · + −</span></div>
-  <ol className="sr-only" aria-label="Записи в трёхмерной колоде">{artists.map(artist=><li key={artist.id}>{artist.name}</li>)}</ol>
+  <ol className="sr-only" start={startIndex+1} aria-label="Записи в трёхмерной колоде">{artists.map(artist=><li key={artist.id}>{artist.name}</li>)}</ol>
  </div>;
 }

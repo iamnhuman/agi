@@ -1,12 +1,12 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Plus,ArrowUpRight,Play,Pencil,Trash2,Search,ZoomIn,ZoomOut,ArrowDownWideNarrow,ArrowUpNarrowWide,GalleryHorizontal,LayoutGrid} from 'lucide-react';
+import {Plus,ArrowUpRight,Play,Pencil,Trash2,ZoomIn,ZoomOut,GalleryHorizontal,LayoutGrid} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {Popover,PopoverTrigger,PopoverContent} from '@/components/ui/popover';
 import {AlertDialog,AlertDialogContent,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {catalogUrl,adminUrl,showLocalAdmin} from '@/client/config';
 import {drawTimelineRunway} from './timeline-runway';
 import {cardMaterial} from './card-material';
-import DossierInstruments,{trackDossierPointer,resetDossierPointer} from './dossier-instruments';
+import ArchiveSearch from '@/client/archive-search';
 import {orderVideos,videoPositionByDate,type VideoOrder} from './video-order';
 import type {Video} from '@/lib/types';
 import {soundcloudPlayerUrl} from '@/lib/soundcloud.mjs';
@@ -286,7 +286,8 @@ export default function Videos({admin=false,initial,onTotalChange}:{admin?:boole
   const compactDate=year&&month&&day?`${day}.${month}.${year.slice(-2)}`:'БЕЗ ДАТЫ';
   const playable=Boolean(v.videoId||v.media||v.platform==='SoundCloud'&&soundcloudPlayerUrl(v.url));
   const cover=<><img className="video-cover-image" src={coverSource(v)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>coverError(e,v)}/>{playable&&<span className="video-play video-cover-icon"><Play size={20} aria-hidden="true"/></span>}{v.section&&<span className="video-region-badge video-cover-icon" data-section={v.section} title={v.section==='world'?'Мир':'Рунет'}><img src={v.section==='world'?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt={v.section==='world'?'Мир':'Рунет'}/></span>}</>;
-  return <article className="video-card" ref={node=>{if(node)videoRefs.current.set(v.id,node);else videoRefs.current.delete(v.id);}} data-video-id={v.id} data-curator={admin||undefined} data-position={admin?positions.get(v.id):undefined} style={cardMaterial(v.id)} key={v.id} onPointerMove={trackDossierPointer} onPointerLeave={resetDossierPointer}>
+  return <article className="video-card" ref={node=>{if(node)videoRefs.current.set(v.id,node);else videoRefs.current.delete(v.id);}} data-video-id={v.id} data-curator={admin||undefined} data-position={admin?positions.get(v.id):undefined} style={admin?undefined:cardMaterial(v.id)} key={v.id}>
+   <span className="video-case-crown" aria-hidden="true"><i/></span>
    {admin&&<Popover open={positionDraft?.id===v.id} onOpenChange={open=>{if(moving)return;if(open)editPosition(v);else setPositionDraft(null);}}>
     <PopoverTrigger asChild><button className="video-position-number video-position-button" type="button" disabled={moving} aria-label={`Изменить позицию ${v.name}, сейчас ${positions.get(v.id)}`} title="Изменить номер карточки"><span aria-hidden="true">#</span>{positions.get(v.id)}</button></PopoverTrigger>
     <PopoverContent className="admin-position-editor" side="top" align="start" aria-label={`Позиция ${v.name}`} onOpenAutoFocus={event=>{event.preventDefault();positionInputRef.current?.focus();positionInputRef.current?.select();}} onCloseAutoFocus={event=>{if(skipPositionFocusRestore.current)event.preventDefault();}} onInteractOutside={event=>{if(moving)event.preventDefault();}} onEscapeKeyDown={event=>{if(moving)event.preventDefault();}}>
@@ -305,26 +306,23 @@ export default function Videos({admin=false,initial,onTotalChange}:{admin?:boole
     <a href={v.url} target="_blank" rel="noreferrer" className="video-platform" aria-label={`Открыть источник: ${v.name} · ${v.platform}`} title={`Открыть в ${v.platform}`}><span className="video-platform-full">{v.platform}</span><span className="video-platform-short" aria-hidden="true">{platformShortNames[v.platform]||v.platform.slice(0,2).toUpperCase()}</span><ArrowUpRight size={12} aria-hidden="true"/></a>
     <div className="video-name-screen"><h3><VideoName name={v.name} onOpen={()=>setSelected(v)} url={playable?undefined:v.url}/></h3></div>
    </div>
-   <DossierInstruments id={v.id}/>
    {admin?<div className="video-actions"><button disabled={moving} aria-label={'Редактировать видео '+v.name} onClick={()=>edit(v)}><Pencil size={17}/></button><button disabled={moving} aria-label={'Удалить видео '+v.name} onClick={()=>setDeleting(v)}><Trash2 size={17}/></button></div>:showLocalAdmin&&<a className="card-edit video-card-edit" href={adminUrl+"/?edit="+encodeURIComponent(v.id)+"#videos"} aria-label={"Редактировать видео "+v.name} title="Редактировать материал"><Pencil size={16} aria-hidden="true"/></a>}
   </article>;
  }
  return <section className="video-section">
-  <div className="video-heading"><div><div className="eyebrow">{admin?'КУРАТОРСКАЯ · УПРАВЛЕНИЕ ВИДЕО':'ПРИМЕНЕНИЕ ИИ · АРХИВ РАБОТ'}</div><h1>ИИ в творчестве<span>.</span></h1><p>{admin?'Добавляйте видео и публикации, редактируйте подписи и обложки карточек.':'Музыка, видео, визуальные работы и эксперименты с ИИ. Смотрите работы по возрастанию или убыванию порядка в архиве.'}</p></div>{admin&&<div className="video-admin-actions"><button className="primary-btn" onClick={()=>edit()}><Plus size={18}/>Добавить работу</button></div>}</div>
-  <div className="video-toolbar">
-   <label className="input-search" title="Поиск по автору или названию"><Search size={17}/><input aria-label="Поиск материалов" placeholder="Поиск работ…" value={q} onChange={e=>setQ(e.target.value)}/></label>
-   <div className="video-toolbar-radios">
-    <fieldset className="video-radio-group video-order-group"><legend className="sr-only">Порядок работ</legend><div>
-     <span className="video-control-label" aria-hidden="true">ПОРЯДОК</span>
-     <label title="Сначала поздние даты"><input type="radio" name="video-order" value="desc" aria-label="По убыванию" checked={order==='desc'} onChange={()=>setOrder('desc')}/><span><ArrowDownWideNarrow size={16} aria-hidden="true"/><b>По<br/>убыванию</b></span></label>
-     <label title="Сначала ранние даты"><input type="radio" name="video-order" value="asc" aria-label="По возрастанию" checked={order==='asc'} onChange={()=>setOrder('asc')}/><span><ArrowUpNarrowWide size={16} aria-hidden="true"/><b>По<br/>возрастанию</b></span></label>
-    </div></fieldset>
-    <fieldset className="video-radio-group video-view-group"><legend className="sr-only">ВИД</legend><div>
-     <span className="video-control-label" aria-hidden="true">ВИД</span>
-     <label title="Горизонтальная лента карточек"><input type="radio" name="video-orientation" value="horizontal" aria-label="Горизонтально" checked={orientation==='horizontal'} onChange={()=>setOrientation('horizontal')}/><span><GalleryHorizontal size={16} aria-hidden="true"/><b>Лента</b></span></label>
-     <label title="Сетка работ"><input type="radio" name="video-orientation" value="vertical" aria-label="Сетка" checked={orientation==='vertical'} onChange={()=>setOrientation('vertical')}/><span><LayoutGrid size={16} aria-hidden="true"/><b>Сетка</b></span></label>
-    </div></fieldset>
-   </div>
+  <div className="video-heading"><div><div className="eyebrow">{admin?'КУРАТОРСКАЯ · УПРАВЛЕНИЕ ВИДЕО':'ПРИМЕНЕНИЕ ИИ · АРХИВ РАБОТ'}</div><h1>ИИ в творчестве<span>.</span></h1><p>{admin?'Добавляйте видео и публикации, редактируйте подписи и обложки карточек.':'Музыка, видео, визуальные работы и эксперименты с ИИ.'}</p></div>{admin&&<div className="video-admin-actions"><button className="primary-btn" onClick={()=>edit()}><Plus size={18}/>Добавить работу</button></div>}</div>
+  <div className="video-controls" role="group" aria-label="Параметры видеохроники">
+   <ArchiveSearch value={q} onChange={setQ} label="Поиск материалов по автору или названию" placeholder="Поиск работ…"/>
+   <fieldset className="video-switchbank"><legend className="sr-only">Порядок работ</legend>
+    <span className="video-switchbank-caption" aria-hidden="true">Порядок</span>
+    <label><input type="radio" name="video-order" value="desc" aria-label="Сначала новые" checked={order==='desc'} onChange={()=>setOrder('desc')}/><span>Новые</span></label>
+    <label><input type="radio" name="video-order" value="asc" aria-label="Сначала старые" checked={order==='asc'} onChange={()=>setOrder('asc')}/><span>Старые</span></label>
+   </fieldset>
+   <fieldset className="video-switchbank"><legend className="sr-only">Вид видеохроники</legend>
+    <span className="video-switchbank-caption" aria-hidden="true">Вид</span>
+    <label><input type="radio" name="video-orientation" value="horizontal" checked={orientation==='horizontal'} onChange={()=>setOrientation('horizontal')}/><span><GalleryHorizontal size={15} aria-hidden="true"/>Лента</span></label>
+    <label><input type="radio" name="video-orientation" value="vertical" checked={orientation==='vertical'} onChange={()=>setOrientation('vertical')}/><span><LayoutGrid size={15} aria-hidden="true"/>Сетка</span></label>
+   </fieldset>
   </div>
   <div className="video-summary">{filtered.length} материалов</div>{orientation==='horizontal'&&<p className="timeline-hint">Колесо мыши или перетягивание листает ленту · Ctrl/⌘ + колесо меняет масштаб <span aria-hidden="true">← листайте →</span></p>}
   {admin&&moveNotice&&<p className="notice" role="status">{moveNotice}</p>}
@@ -351,7 +349,7 @@ export default function Videos({admin=false,initial,onTotalChange}:{admin?:boole
     <button className="timeline-grid-zoom-reset" type="button" aria-label="Сбросить масштаб сетки до 100%" title="Вернуть 100%" onClick={()=>changeGridZoom(1-gridZoom)}>{Math.round(gridZoom*100)}%</button>
    </div></div>}
    <div ref={timelineViewport} className="timeline-content" aria-label={orientation==='horizontal'?'Горизонтальная видеолента':undefined} tabIndex={orientation==='horizontal'?0:undefined} onPointerDown={orientation==='horizontal'?startDrag:undefined} onPointerMove={orientation==='horizontal'?moveDrag:undefined} onPointerUp={orientation==='horizontal'?stopDrag:undefined} onPointerCancel={orientation==='horizontal'?stopDrag:undefined} onClickCapture={orientation==='horizontal'?event=>{if(suppressDragClick.current){event.preventDefault();event.stopPropagation();suppressDragClick.current=false;}}:undefined} onDragStart={orientation==='horizontal'?event=>event.preventDefault():undefined} onKeyDown={orientation==='horizontal'?event=>{if(event.key==='+'||event.key==='='){event.preventDefault();changeSceneZoom(.1);}else if(event.key==='-'){event.preventDefault();changeSceneZoom(-.1);}}:undefined}>
-    <section className="timeline-year timeline-year--source"><h2>{order==='desc'?'По убыванию':'По возрастанию'}<sup>{ordered.length}</sup></h2>{orientation==='vertical'?<div ref={gridFrame} className="timeline-grid-frame"><div className="timeline-items">{ordered.map(card)}</div><TimelineGridFlow frameRef={gridFrame} layoutKey={`${gridZoom}:${ordered.map(video=>video.id).join(',')}`}/></div>:<div className="timeline-items">{ordered.map(card)}</div>}</section>
+    <section className="timeline-year timeline-year--source"><h2>{order==='desc'?'Сначала новые':'Сначала старые'}<sup>{ordered.length}</sup></h2>{orientation==='vertical'?<div ref={gridFrame} className="timeline-grid-frame"><div className="timeline-items">{ordered.map(card)}</div><TimelineGridFlow frameRef={gridFrame} layoutKey={`${gridZoom}:${ordered.map(video=>video.id).join(',')}`}/></div>:<div className="timeline-items">{ordered.map(card)}</div>}</section>
     {!filtered.length&&<p className="empty">Материалы не найдены. Измените поисковый запрос.</p>}
    </div>
    </div>
@@ -406,5 +404,5 @@ export default function Videos({admin=false,initial,onTotalChange}:{admin?:boole
    </form>}
   </DialogContent>
  </Dialog>
- <AlertDialog open={!!deleting} onOpenChange={open=>{if(!open&&!busy)setDeleting(null);}}><AlertDialogContent className="editor-dialog"><AlertDialogTitle>Удалить работу {deleting?.name}?</AlertDialogTitle><AlertDialogDescription>Работа исчезнет из архива.</AlertDialogDescription><AlertDialogFooter><AlertDialogCancel disabled={busy}>Отмена</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={async e=>{e.preventDefault();setBusy(true);try{await mutate({action:'video-delete',id:deleting?.id});setDeleting(null);await load();}catch(e){setError((e as Error).message);setDeleting(null);}finally{setBusy(false);}}}>Удалить</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></section>;
+ <AlertDialog open={!!deleting} onOpenChange={open=>{if(!open&&!busy)setDeleting(null);}}><AlertDialogContent className="editor-dialog video-editor-dialog"><AlertDialogTitle>Удалить работу {deleting?.name}?</AlertDialogTitle><AlertDialogDescription>Работа исчезнет из архива.</AlertDialogDescription><AlertDialogFooter><AlertDialogCancel className="video-confirm-button" disabled={busy}>Отмена</AlertDialogCancel><AlertDialogAction className="video-confirm-button video-confirm-delete" disabled={busy} onClick={async e=>{e.preventDefault();setBusy(true);try{await mutate({action:'video-delete',id:deleting?.id});setDeleting(null);await load();}catch(e){setError((e as Error).message);setDeleting(null);}finally{setBusy(false);}}}>Удалить</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></section>;
 }

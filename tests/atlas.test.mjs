@@ -121,9 +121,13 @@ test('metadata import and blocked-page fallback both create usable drafts',async
 test('two anonymous local URLs; public port read-only; writes reject foreign origins and hosts',async t=>{
   const {dir,file}=await fixture(t);const dist=join(dir,'dist');await mkdir(dist);
   await writeFile(join(dist,'index.html'),'<html><head></head><body>CATALOG</body></html>');
+  await writeFile(join(dist,'brutalist.html'),'<html><head></head><body>BRUTALIST</body></html>');
   await writeFile(join(dist,'admin.html'),'<html><head></head><body>CURATOR</body></html>');
   const app=await startServers({catalogFile:file,distDir:dist,sitePort:0,adminPort:0});t.after(()=>app.close());
   assert.match(await (await fetch(app.siteUrl)).text(),/CATALOG/);
+  const brutalistPage=await (await fetch(app.siteUrl+'/brutalist.html')).text();
+  assert.match(brutalistPage,/BRUTALIST/);
+  assert.ok(brutalistPage.includes(JSON.stringify({siteUrl:app.siteUrl,adminUrl:app.adminUrl})));
   assert.match(await (await fetch(app.adminUrl)).text(),/CURATOR/);
   const body={action:'save',artist:draft('http_test')};
   const post=(base,origin=base)=>fetch(base+'/api/catalog',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});

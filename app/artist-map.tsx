@@ -1,5 +1,6 @@
 'use client';
-import {useState,useRef,useEffect,useMemo} from 'react';
+import {useState,useRef,useLayoutEffect,useMemo} from 'react';
+import {boundMapView,mapHome,mapViewport,zoomMap} from './artist-map-view';
 import {Plus,Minus,RotateCcw,Pencil} from 'lucide-react';
 import {adminUrl,showLocalAdmin} from '@/client/config';
 import type {Artist,Section} from '@/lib/types';
@@ -51,35 +52,70 @@ function mapLayout(artists:Artist[],sections:Section[]){
  });
  const nodes=groups.flatMap(group=>group.nodes.map(node=>({...node,x:node.x+group.cx,y:node.y+group.cy,
   labelX:node.labelX+group.cx,labelY:node.labelY+group.cy,cx:group.cx,cy:group.cy})));
- return {kinds,columns,groups,nodes,width:Math.max(760,columnWidths.reduce((sum,value)=>sum+value,0)),height:Math.max(760,...groups.map(group=>group.cy+group.bounds.bottom+80))};
+ const regions=groups.map(group=>({left:group.cx+group.bounds.left-48,right:group.cx+group.bounds.right+48,bottom:group.cy+group.bounds.bottom+80}));
+ const width=Math.max(0,...regions.map(region=>region.right)),height=Math.max(0,...regions.map(region=>region.bottom));
+ const box={width:Math.max(760,width),height:Math.max(760,height)};
+ return {kinds,columns,groups,nodes,width,height,box,regions};
 }
 
 export default function ArtistMap({artists,sections,showRatings}:{artists:Artist[];sections:Section[];showRatings:boolean}){
- const [zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
- const drag=useRef<{x:number;y:number;px:number;py:number}|null>(null),moved=useRef(false);
- const viewport=useRef<HTMLDivElement>(null),svg=useRef<SVGSVGElement>(null),view=useRef({zoom,pan});
- view.current={zoom,pan};
- const {kinds,columns,groups,nodes,width,height}=useMemo(()=>mapLayout(artists,sections),[artists,sections]);
- const centerX=width/2,centerY=height/2;
- useEffect(()=>{
-  const surface=viewport.current,canvas=svg.current;if(!surface||!canvas)return;
+ const layout=useMemo(()=>mapLayout(artists,sections),[artists,sections]);
+ const {kinds,columns,groups,nodes,height,box}=layout;
+ const [view,setView]=useState(()=>mapHome(layout));
+ const drag=useRef<{id:number;x:number;y:number}|null>(null);
+ const svg=useRef<SVGSVGElement>(null);
+
+ useLayoutEffect(()=>{
+  const canvas=svg.current;if(!canvas)return;
+  const resize=()=>{
+   drag.current=null;
+   const size=mapViewport(layout.box,canvas.getBoundingClientRect());
+   setView(current=>boundMapView(layout,size,current));
+  };
   const onWheel=(event:WheelEvent)=>{
    event.preventDefault();
-   const rect=canvas.getBoundingClientRect(),box=canvas.viewBox.baseVal;
-   const fit=Math.min(rect.width/box.width,rect.height/box.height),drawnWidth=box.width*fit,drawnHeight=box.height*fit;
-   const offsetX=(rect.width-drawnWidth)/2,offsetY=(rect.height-drawnHeight)/2;
-   const pointX=Math.max(0,Math.min(width,(event.clientX-rect.left-offsetX)/fit));
-   const pointY=Math.max(0,Math.min(height,(event.clientY-rect.top-offsetY)/fit));
+   drag.current=null;
+   const rect=canvas.getBoundingClientRect(),size=mapViewport(layout.box,rect);
+   const x=(event.clientX-rect.left-rect.width/2)/size.scale;
+   const y=(event.clientY-rect.top-rect.height/2)/size.scale;
    const wheelDelta=Math.abs(event.deltaY)>=Math.abs(event.deltaX)?event.deltaY:event.deltaX;
-   const delta=wheelDelta*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1),current=view.current;
-   const nextZoom=Math.max(.5,Math.min(3,current.zoom*Math.exp(-delta*.0012))),ratio=nextZoom/current.zoom;
-   setZoom(nextZoom);
-   setPan({x:pointX-centerX-ratio*(pointX-centerX-current.pan.x),y:pointY-centerY-ratio*(pointY-centerY-current.pan.y)});
+   const delta=wheelDelta*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
+   setView(current=>zoomMap(layout,size,current,current.zoom*Math.exp(-delta*.0012),x,y));
   };
-  surface.addEventListener('wheel',onWheel,{passive:false});
-  return()=>surface.removeEventListener('wheel',onWheel);
- },[width,height,centerX,centerY]);
- return <div className="map-panel"><div className="map-note"><div className="map-legend"><span><i/> МИР</span><span><i/> РУНЕТ И ДРУГИЕ</span>{showRatings&&<span><i/> РЕЙТИНГ</span>}</div><p>Колесо мыши — масштаб · перетаскивайте карту</p></div><div ref={viewport} className="map-wrap"><svg ref={svg} role="group" aria-label="Карта артистов, медиа и проектов по разделам" viewBox={`0 0 ${width} ${height}`} onPointerDown={event=>{if((event.target as Element).closest('[data-node]'))return;moved.current=false;drag.current={x:event.clientX,y:event.clientY,px:pan.x,py:pan.y};event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event=>{if(!drag.current)return;const rect=event.currentTarget.getBoundingClientRect(),scaleX=width/rect.width,scaleY=height/rect.height;moved.current=true;setPan({x:drag.current.px+(event.clientX-drag.current.x)*scaleX,y:drag.current.py+(event.clientY-drag.current.y)*scaleY});}} onPointerUp={()=>drag.current=null} onPointerCancel={()=>drag.current=null} style={{touchAction:'none'}}><defs><pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#37402e"/></pattern></defs><rect width={width} height={height} fill="url(#dots)"/><g transform={`translate(${centerX+pan.x} ${centerY+pan.y}) scale(${zoom}) translate(${-centerX} ${-centerY})`}>
+  resize();
+  const observer=new ResizeObserver(resize);
+  // Observe the HTML wrapper so changes to the transformed SVG graphics cannot interrupt a drag.
+  observer.observe(canvas.parentElement!);
+  canvas.addEventListener('wheel',onWheel,{passive:false});
+  return()=>{observer.disconnect();canvas.removeEventListener('wheel',onWheel);};
+ },[layout]);
+
+ function changeZoom(step:number){
+  if(!svg.current)return;
+  drag.current=null;
+  const size=mapViewport(box,svg.current.getBoundingClientRect());
+  setView(current=>zoomMap(layout,size,current,current.zoom+step));
+ }
+ return <div className="map-panel"><div className="map-note"><div className="map-legend"><span><i/> МИР</span><span><i/> РУНЕТ И ДРУГИЕ</span>{showRatings&&<span><i/> РЕЙТИНГ</span>}</div><p>Колесо мыши — масштаб · перетаскивайте карту</p></div>
+ <div className="map-wrap">
+ <svg ref={svg} role="group" aria-label="Карта артистов, медиа и проектов по разделам" viewBox={`0 0 ${box.width} ${box.height}`}
+  onPointerDown={event=>{
+   if(drag.current||event.button!==0||(event.target as Element).closest('[data-node]'))return;
+   drag.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+   event.currentTarget.setPointerCapture(event.pointerId);
+  }}
+  onPointerMove={event=>{
+   const last=drag.current;if(!last||last.id!==event.pointerId)return;
+   const size=mapViewport(box,event.currentTarget.getBoundingClientRect());
+   const dx=(event.clientX-last.x)/size.scale,dy=(event.clientY-last.y)/size.scale;
+   last.x=event.clientX;last.y=event.clientY;
+   setView(current=>boundMapView(layout,size,{x:current.x-dx/current.zoom,y:current.y-dy/current.zoom,zoom:current.zoom}));
+  }}
+  onLostPointerCapture={event=>{if(drag.current?.id===event.pointerId)drag.current=null;}}
+  style={{touchAction:'none'}}>
+ <defs><pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#37402e"/></pattern></defs>
+ <rect width={box.width} height={box.height} fill="url(#dots)"/>
+ <g transform={`translate(${box.width/2} ${box.height/2}) scale(${view.zoom}) translate(${-view.x} ${-view.y})`}>
  {kinds.map((kind,index)=><g className="map-kind" key={kind}><text x={columns[index]+28} y="104">{kindLabels[kind]}</text>{index>0&&<line x1={columns[index]} y1="75" x2={columns[index]} y2={height-25}/>}</g>)}
  {nodes.map(({artist,x,y,cx,cy})=><line key={'line'+artist.id} x1={cx} y1={cy} x2={x} y2={y} stroke={artist.section==='world'?'#8dba5533':'#a18abe33'}/>)}
  {groups.map(group=><g key={`${group.kind}-${group.section.id}`}><circle cx={group.cx} cy={group.cy} r="31" fill="#17200f" stroke="#93b866"/><text x={group.cx} y={group.cy+5} textAnchor="middle" fill="#d5e8bc" fontSize="14">{group.section.name.slice(0,18)}</text><text className="map-group-count" x={group.cx} y={group.cy+54} textAnchor="middle">{group.members.length} {group.kind==='artist'?'АРТИСТОВ':group.kind==='media'?'МЕДИА':'ПРОЕКТОВ'}</text></g>)}
@@ -88,10 +124,10 @@ export default function ArtistMap({artists,sections,showRatings}:{artists:Artist
  <div className="map-footer">
   <p className="map-caption">Тактическая карта ИИ-сцены: артисты, медиа и проекты по секторам</p>
   <div className="map-controls">
-   <button aria-label="Приблизить" onClick={()=>setZoom(value=>Math.min(3,value+.25))}><Plus size={18}/></button>
-   <span>{Math.round(zoom*100)}%</span>
-   <button aria-label="Отдалить" onClick={()=>setZoom(value=>Math.max(.5,value-.25))}><Minus size={18}/></button>
-   <button aria-label="Сбросить карту" onClick={()=>{setZoom(1);setPan({x:0,y:0});}}><RotateCcw size={16}/></button>
+   <button aria-label="Приблизить" onClick={()=>changeZoom(.25)}><Plus size={18}/></button>
+   <span>{Math.round(view.zoom*100)}%</span>
+   <button aria-label="Отдалить" onClick={()=>changeZoom(-.25)}><Minus size={18}/></button>
+   <button aria-label="Сбросить карту" onClick={()=>{drag.current=null;setView(mapHome(layout));}}><RotateCcw size={16}/></button>
   </div>
  </div></div></div>;
 }

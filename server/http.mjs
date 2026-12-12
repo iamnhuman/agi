@@ -129,10 +129,13 @@ export async function startServers({catalogFile,distDir,sitePort=3333,adminPort=
           return json(res,404,{error:'Неизвестный адрес.'});
         }
         if (!['GET','HEAD'].includes(req.method)) return json(res,405,{error:'Метод не поддерживается.'});
-        if (url.pathname === '/' || url.pathname === '/index.html') {
-          const entry = kind === 'admin' ? 'admin.html' : dev ? 'site.html' : 'index.html';
+        const brutalist = kind === 'site' && url.pathname === '/brutalist.html';
+        if (url.pathname === '/' || url.pathname === '/index.html' || brutalist) {
+          const entry = kind === 'admin' ? 'admin.html'
+            : brutalist ? (dev ? 'brutalist-site.html' : 'brutalist.html')
+            : dev ? 'site.html' : 'index.html';
           let html = await readFile(resolve(dev ? '.' : distDir,entry),'utf8');
-          if (dev) html = await vite.transformIndexHtml(kind === 'admin' ? '/admin.html' : '/site.html', html);
+          if (dev) html = await vite.transformIndexHtml('/'+entry, html);
           const config = {siteUrl:`http://localhost:${actual.site}`,adminUrl:`http://localhost:${actual.admin}`};
           html = html.replace('</head>',`<script>window.__ATLAS_CONFIG__=${JSON.stringify(config)}</script></head>`);
           res.writeHead(200,{'Content-Type':mime['.html'],'Cache-Control':'no-store'});

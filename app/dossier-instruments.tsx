@@ -1,4 +1,4 @@
-import type {CSSProperties,PointerEvent} from 'react';
+import type {CSSProperties} from 'react';
 import {materialHash} from './card-material';
 
 // Light positions 1, 4, 2, 6, 3, 7, 5 instead of sweeping left to right.
@@ -104,29 +104,18 @@ function ReceiverDisplay({variant,seed}:{variant:InstrumentVariant;seed:number})
  </span>;
 }
 
-export function trackDossierPointer(event:PointerEvent<HTMLElement>){
- if(event.pointerType==='touch')return;
- const card=event.currentTarget,rect=card.getBoundingClientRect();
- if(!rect.width||!rect.height)return;
- const x=Math.max(-1,Math.min(1,(event.clientX-rect.left)/rect.width*2-1));
- const y=Math.max(-1,Math.min(1,(event.clientY-rect.top)/rect.height*2-1));
- card.style.setProperty('--target-x',`${(x*3).toFixed(2)}px`);
- card.style.setProperty('--target-y',`${(y*2).toFixed(2)}px`);
+function instrumentFace(matrix:number,seed:number){
+ return {
+  variant:instrumentVariants[seed%instrumentVariants.length],layout:instrumentLayouts[(seed>>>13)%instrumentLayouts.length],
+  reticle:reticles[(seed>>>5)%reticles.length],matrixPanel:matrixPanels[(matrix>>>23)%matrixPanels.length],
+  instrumentCase:instrumentCases[(seed>>>26)%instrumentCases.length],
+ };
 }
 
-export function resetDossierPointer(event:PointerEvent<HTMLElement>){
- event.currentTarget.style.removeProperty('--target-x');
- event.currentTarget.style.removeProperty('--target-y');
-}
-
-export default function DossierInstruments({id,preview=false,registry=false}:{id:string;preview?:boolean;registry?:boolean}){
+export default function DossierInstruments({id,preview=false}:{id:string;preview?:boolean}){
  const matrix=materialHash(id),seed=materialHash(id,0x83e1b769);
- const variant=instrumentVariants[seed%instrumentVariants.length];
- const layout=instrumentLayouts[(seed>>>13)%instrumentLayouts.length];
- const reticle=reticles[(seed>>>5)%reticles.length];
- const matrixPanel=matrixPanels[(matrix>>>23)%matrixPanels.length];
- const instrumentCase=instrumentCases[(seed>>>26)%instrumentCases.length];
- return <span className={`dossier-instruments${preview?' dossier-instruments--preview':''}${registry?' dossier-instruments--registry':''}`} data-instrument={variant} data-instrument-layout={layout} data-instrument-panel={matrixPanel} data-instrument-case={instrumentCase} aria-hidden="true">
+ const {variant,layout,reticle,matrixPanel,instrumentCase}=instrumentFace(matrix,seed);
+ return <span className={`dossier-instruments${preview?' dossier-instruments--preview':''}`} data-instrument={variant} data-instrument-layout={layout} data-instrument-panel={matrixPanel} data-instrument-case={instrumentCase} aria-hidden="true">
   <span className="dossier-receiver">
    <svg className="dossier-signal-glyph" viewBox="0 0 12 16" fill="none"><path d="M1 8h2l2-5 2 10 2-5h2M1 1h3M8 15h3"/></svg>
    <span className="dossier-signal-screen"><ReceiverDisplay variant={variant} seed={seed}/></span>

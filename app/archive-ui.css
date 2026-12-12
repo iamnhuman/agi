@@ -1,0 +1,618 @@
+/* Shared page floor: short and empty results must not expose the html backing. */
+html{background-color:#141619;overflow-y:scroll;scrollbar-gutter:stable}
+body,#root{min-height:100svh;box-sizing:border-box}
+/* Effects may overlap nearby cards, but must not extend the document past its
+   last real section. Portalled dialogs remain outside this boundary. */
+#root{overflow:clip;padding-bottom:24px}
+#root:has(>.admin-main){display:flex;flex-direction:column}
+#root>.admin-main{flex:1 0 auto;padding-bottom:32px}
+#root>.topbar--admin,#root:has(>.admin-main)>.command-footer{flex-shrink:0}
+.admin-rows>.empty{grid-column:1/-1;margin:0;padding:48px 16px;min-height:132px;display:grid;place-items:center;text-align:center;line-height:1.9}
+
+#catalog:not([data-view-ready])>:is(.artist-grid,.artist-list)>.artist-card,
+#catalog:not([data-view-ready])>:is(.artist-grid,.artist-list)>.artist-card :is(.art,.art>img){transition:none!important}
+#catalog .artist-card>.art>.artist-portrait:not([data-ready]){visibility:hidden}
+
+/* One live VHS layer sits below the controls of the active compact portrait. */
+#root .artist-grid:not(.artist-deck) .artist-card[data-chassis]>.art>img{
+ transform:none!important;filter:none;transition:none!important;will-change:auto;
+}
+.artist-grid:not(.artist-deck)>.artist-card[data-chassis]>.art::after{
+ content:none;display:none;
+}
+#catalog[data-view="compact"]>.artist-grid>.artist-card{--card-hover-color:#79bbff}
+#catalog[data-view="compact"]>.artist-grid>.artist-card[data-section="runet"]{--card-hover-color:#ffbd6c}
+.art-region-badge{
+ position:absolute;z-index:3;right:6px;bottom:6px;
+ width:clamp(32px,28cqi,46px);aspect-ratio:288 / 211;
+ background:url('/textures/dossier-badge-beveled.webp') center / 100% 100% no-repeat;
+ filter:drop-shadow(0 2px 3px #000b);pointer-events:none;
+}
+.artist-card[data-section="runet"] .art-region-badge{
+ --badge-icon-height:54%;--badge-icon-x:49%;--badge-icon-y:51%;
+}
+#root .artist-grid .art-region-badge>img{
+ display:block;position:absolute;top:var(--badge-icon-y,50%);left:var(--badge-icon-x,50%);
+ width:60%;height:var(--badge-icon-height,60%);object-fit:contain;object-position:center;
+ transform:translate(-50%,-50%);filter:none;transition:filter .22s ease;
+}
+#root .artist-grid .artist-card:is(:hover,:focus-within) .art-region-badge>img{
+ filter:brightness(1.2) saturate(1.1) drop-shadow(0 0 2px var(--card-hover-color));
+}
+.card-vhs-overlay{
+ position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;
+}
+.card-vhs-overlay canvas{display:block;width:100%;height:100%}
+.card-vhs-overlay::after{
+ content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse at center,transparent 54%,#03071652 100%);
+ box-shadow:inset 0 0 6px #0007;
+}
+.card-vhs-counter{
+ position:absolute;z-index:1;left:6%;top:8%;display:flex;align-items:center;gap:4px;
+ font:500 clamp(8px,6.6cqi,12px)/1 'IBM Plex Mono',monospace;color:#fff;
+ filter:drop-shadow(1px 1px 1px #000e);
+}
+.card-vhs-counter::before{content:"";border-block:.38em solid transparent;border-left:.6em solid currentColor}
+@container (max-width:115px){.card-vhs-counter{font-size:0}.card-vhs-counter::before{font-size:10px}}
+
+/* The name takes the full caption in both card layouts. */
+.artist-grid[data-size="md"]{--caption-font:13px}
+.artist-grid[data-size="lg"]{--caption-font:15px}
+.artist-card-caption{
+ position:relative;isolation:isolate;
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:37px;padding:7px 8px;
+ border-radius:0 0 calc(var(--case-radius-bottom,12px) - 8px) calc(var(--case-radius-bottom,12px) - 8px);
+ background:linear-gradient(180deg,var(--chassis-metal),#252c30);
+ box-shadow:inset 0 1px #ffffff20,inset 0 -1px #151a1d;
+ color:#fff;
+}
+.artist-card-caption::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse,#ffffff29,transparent 73%);
+ opacity:0;transition:opacity .22s ease;
+}
+.artist-card-caption h2{
+ min-width:0;margin:0;color:inherit;white-space:nowrap;
+ font:400 var(--caption-font,11px)/1.5 'Press Start 2P',ui-monospace,monospace;letter-spacing:.035em;
+ transition:text-shadow .22s ease;
+}
+#catalog .artist-card:is(:hover,:focus-within)>.artist-card-caption::before{opacity:1}
+#catalog .artist-card:is(:hover,:focus-within)>.artist-card-caption h2,
+#catalog[data-view="grid"] .artist-card:is(:hover,:focus-within) .art-platform-tag .platform-label{
+ color:#fff;text-shadow:0 1px #080808,0 0 6px #ffffff4d;
+}
+#catalog .artist-card .dossier-tags:has(>.art-badges)>.record-type--avatar{
+ color:var(--card-accent,#edf1f2);
+}
+.card-name-screen{position:relative;display:block;width:100%;min-width:0;overflow:hidden;white-space:nowrap}
+.card-name-text{
+ display:block;width:max-content;max-width:100%;margin-inline:var(--ticker-margin,0);
+ overflow:hidden;text-overflow:ellipsis;
+}
+.card-name-track{
+ position:absolute;top:0;left:0;display:flex;width:max-content;gap:.7em;
+ visibility:hidden;pointer-events:none;
+}
+.card-name-track>span{flex:none}
+.card-name-screen[data-scrolling="true"]>.card-name-text{opacity:0}
+.card-name-screen[data-scrolling="true"]>.card-name-track{visibility:visible}
+
+/* Stretch each casing above and below its name screen to align the screen
+   centers across a row while keeping the top and bottom edges fixed. */
+#catalog[data-view="grid"] .artist-card{
+ --card-hover-color:var(--card-accent,#fff);
+ --dossier-frame-image:url('/textures/dossier-casings.webp');
+ --dossier-frame-top:50%;--dossier-frame-height:106.228%;
+ --dossier-aligned-line:.82;
+ --dossier-upper-scale:calc(var(--dossier-aligned-line) / var(--dossier-name-line));
+ --dossier-lower-scale:calc((1 - var(--dossier-aligned-line)) / (1 - var(--dossier-name-line)));
+ align-self:start;aspect-ratio:2 / 3;min-height:0;padding:0;border:0;border-radius:0;
+ background:none;
+ box-shadow:none;container-type:inline-size;isolation:isolate;transform:none;filter:none;
+ transition:transform .26s var(--card-hover-ease),filter .22s ease!important;
+}
+.dossier-frame{position:absolute;inset:0;z-index:-1;pointer-events:none;filter:grayscale(1)}
+.dossier-frame::before,.dossier-frame::after{
+ content:"";position:absolute;inset:0;
+ background:var(--dossier-frame-image) var(--dossier-frame-left) var(--dossier-frame-top) /
+  var(--dossier-frame-width) var(--dossier-frame-height) no-repeat;
+}
+.dossier-frame::before{
+ clip-path:inset(0 0 calc((1 - var(--dossier-name-line)) * 100% - 1px) 0);
+ transform:scaleY(var(--dossier-upper-scale));transform-origin:center top;
+}
+.dossier-frame::after{
+ clip-path:inset(calc(var(--dossier-name-line) * 100%) 0 0);
+ transform:scaleY(var(--dossier-lower-scale));transform-origin:center bottom;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="pipes"]{
+ --dossier-frame-left:2.063%;--dossier-frame-width:315.658%;
+ --dossier-portrait-top:6.946%;--dossier-portrait-bottom:34.251%;--dossier-portrait-inline:11.032% 10.854%;
+ --dossier-portrait-shape:polygon(2.961% 0%,97.039% 0%,100% 2.851%,100% 91.853%,99.089% 96.334%,96.355% 100%,
+  3.417% 100%,.911% 97.76%,0 94.094%,0 2.648%);
+ --dossier-name-line:.828145;--dossier-name-inline:20.819% 20.819%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="cage"]{
+ --dossier-frame-left:50.374%;--dossier-frame-width:310.683%;
+ --dossier-portrait-top:6.826%;--dossier-portrait-bottom:34.251%;--dossier-portrait-inline:10.333% 7.706%;
+ --dossier-portrait-shape:polygon(21.581% 0%,97.863% 0%,100% 2.236%,100% 96.341%,97.436% 100%,56.624% 100%,
+  .855% 79.878%,0 78.455%,0 24.39%);
+ --dossier-name-line:.82874;--dossier-name-inline:14.886% 25.569%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="conduit"]{
+ --dossier-frame-left:98.27%;--dossier-frame-width:316.786%;
+ --dossier-portrait-top:6.587%;--dossier-portrait-bottom:34.611%;--dossier-portrait-inline:13.393% 7.321%;
+ --dossier-portrait-shape:polygon(12.162% 0%,96.396% 0%,100% 3.666%,100% 94.501%,94.82% 100%,7.432% 100%,
+  0 92.872%,0 13.035%);
+ --dossier-name-line:.82515;--dossier-name-inline:27.321% 15.536%;
+}
+#catalog[data-view="grid"] .artist-card:is([data-frame="alloy"],[data-frame="heatsink"],[data-frame="latches"]){
+ --dossier-frame-image:url('/textures/dossier-casings-2.webp');
+ --dossier-frame-top:47.222%;--dossier-frame-height:104.23%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="alloy"]{
+ --dossier-frame-left:2.461%;--dossier-frame-width:319.64%;
+ --dossier-portrait-top:9.283%;--dossier-portrait-bottom:36.428%;--dossier-portrait-inline:14.775% 13.514%;
+ --dossier-portrait-shape:polygon(10.804% 0%,89.447% 0%,93.97% 1.299%,96.734% 6.061%,100% 11.905%,100% 90.26%,
+  96.985% 96.753%,92.462% 100%,7.035% 100%,2.513% 97.186%,0 91.775%,0 13.636%,3.769% 5.844%,6.533% 2.165%);
+ --dossier-name-line:.82609;--dossier-name-inline:20% 19.64%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="heatsink"]{
+ --dossier-frame-left:50.619%;--dossier-frame-width:315.098%;
+ --dossier-portrait-top:8.813%;--dossier-portrait-bottom:38.308%;--dossier-portrait-inline:12.966% 15.808%;
+ --dossier-portrait-shape:polygon(9.476% 0%,94.763% 0%,100% 4.667%,100% 94.444%,95.511% 100%,4.489% 100%,0 96%,0 8.889%);
+ --dossier-name-line:.82785;--dossier-name-inline:18.65% 22.913%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="latches"]{
+ --dossier-frame-left:98.287%;--dossier-frame-width:323.723%;
+ --dossier-portrait-top:10.693%;--dossier-portrait-bottom:36.31%;--dossier-portrait-inline:12.044% 11.496%;
+ --dossier-portrait-shape:polygon(89.976% 0%,94.749% 0%,98.807% 3.548%,100% 7.761%,99.523% 92.461%,93.079% 99.778%,
+  9.069% 99.778%,0 92.683%,0 12.195%,5.012% 8.426%,70.406% 7.982%,79.475% 4.213%);
+ --dossier-name-line:.82961;--dossier-name-inline:27.372% 12.591%;
+}
+/* These two atlases have five 600 × 900 cells apiece. */
+#catalog[data-view="grid"] .artist-card:is([data-frame="rackmount"],[data-frame="relay"],[data-frame="shockmount"],
+ [data-frame="copper-loop"],[data-frame="bayonet"]){
+ --dossier-frame-image:url('/textures/dossier-casings-3.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="rackmount"]{
+ --dossier-frame-left:0%;
+ --dossier-portrait-top:11.67%;--dossier-portrait-bottom:36.11%;--dossier-portrait-inline:11.33% 11.17%;
+ --dossier-portrait-shape:polygon(6.45% 0,5.16% .43%,.43% 5.11%,0 5.96%,.22% 94.47%,5.16% 99.36%,6.45% 100%,
+  93.76% 100%,94.84% 99.36%,99.57% 94.68%,100% 93.83%,100% 5.96%,95.05% .64%,93.55% 0);
+ --dossier-name-line:.8111;--dossier-name-inline:17.33% 28.17%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="relay"]{
+ --dossier-frame-left:25%;--dossier-badge-top:64.89%;
+ --dossier-portrait-top:6.78%;--dossier-portrait-bottom:36.22%;--dossier-portrait-inline:7.67% 13.33%;
+ --dossier-portrait-shape:polygon(8.86% 0,7.38% .19%,0 6.63%,.21% 93.37%,7.59% 100%,92.62% 100%,100% 92.98%,
+  100% 6.24%,93.04% .19%,85.44% 0);
+ --dossier-name-line:.8111;--dossier-name-inline:26.33% 16.33%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="shockmount"]{
+ --dossier-frame-left:50%;--dossier-badge-top:67.11%;
+ --dossier-portrait-top:9.11%;--dossier-portrait-bottom:34%;--dossier-portrait-inline:13.33% 13.33%;
+ --dossier-portrait-shape:polygon(11.36% 0,10% .59%,.91% 8.4%,0 9.57%,.23% 93.55%,7.27% 99.41%,8.64% 100%,
+  91.36% 100%,92.73% 99.41%,95.91% 96.88%,99.55% 93.75%,100% 92.77%,100% 9.96%,99.55% 8.98%,
+  96.14% 5.86%,90.45% .98%,88.41% 0);
+ --dossier-name-line:.8;--dossier-name-inline:18.67% 27.17%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="copper-loop"]{
+ --dossier-frame-left:75%;--dossier-badge-top:64.67%;
+ --dossier-portrait-top:9.44%;--dossier-portrait-bottom:36.44%;--dossier-portrait-inline:13.83% 15.83%;
+ --dossier-portrait-shape:polygon(9% 0,7.11% .62%,.47% 6.37%,0 7.39%,0 94.46%,.24% 95.07%,6.16% 100%,
+  92.89% 100%,94.31% 99.38%,99.53% 95.07%,100% 94.46%,100% 5.95%,99.53% 4.93%,94.31% .41%,93.36% 0);
+ --dossier-name-line:.8389;--dossier-name-inline:15.33% 28.17%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="bayonet"]{
+ --dossier-frame-left:100%;--dossier-badge-top:63.11%;
+ --dossier-portrait-top:9.44%;--dossier-portrait-bottom:38%;--dossier-portrait-inline:11.17% 11.33%;
+ --dossier-portrait-shape:polygon(17.42% 0,5.59% .21%,4.73% .63%,0 5.5%,0 46.09%,.43% 47.36%,.43% 49.05%,
+  0 49.89%,.22% 94.5%,4.09% 98.31%,6.45% 100%,93.98% 100%,95.27% 99.15%,100% 94.29%,
+  100% 49.68%,99.57% 48.84%,100% 46.72%,100% 5.29%,94.62% .21%,81.72% 0);
+ --dossier-name-line:.7889;--dossier-name-inline:26.33% 17.5%;
+}
+#catalog[data-view="grid"] .artist-card:is([data-frame="punchplate"],[data-frame="strut"],[data-frame="gearcase"],
+ [data-frame="oxide"],[data-frame="busbar"]){
+ --dossier-frame-image:url('/textures/dossier-casings-4.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="punchplate"]{
+ --dossier-frame-left:0%;--dossier-badge-top:62.67%;
+ --dossier-portrait-top:9.56%;--dossier-portrait-bottom:38.44%;--dossier-portrait-inline:12.83% 10.33%;
+ --dossier-portrait-shape:polygon(7.59% 0,.43% 6.84%,0 7.91%,0 82.69%,.43% 93.59%,6.07% 99.15%,7.38% 100%,
+  92.62% 100%,100% 92.74%,100% 7.91%,99.57% 7.05%,91.97% 0);
+ --dossier-name-line:.8222;--dossier-name-inline:17.33% 25.33%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="strut"]{
+ --dossier-frame-left:25%;--dossier-badge-top:66.11%;
+ --dossier-portrait-top:6%;--dossier-portrait-bottom:35%;--dossier-portrait-inline:8.33% 8.5%;
+ --dossier-portrait-shape:polygon(15.83% 0,1.4% 12.99%,0 14.69%,0 91.9%,.2% 92.66%,1.4% 93.79%,8.82% 99.62%,
+  28.66% 100%,80.36% 100%,90.98% 99.62%,99.8% 92.47%,100% 14.5%,88.58% 3.58%,84.17% 0);
+ --dossier-name-line:.8222;--dossier-name-inline:13.83% 21.33%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="gearcase"]{
+ --dossier-frame-left:50%;--dossier-badge-top:62.22%;
+ --dossier-portrait-top:6.44%;--dossier-portrait-bottom:38.89%;--dossier-portrait-inline:7.17% 12.83%;
+ --dossier-portrait-shape:polygon(8.54% 0,0 8.54%,0 91.67%,8.75% 100%,67.71% 100%,92.08% 99.59%,99.79% 92.07%,
+  100% 7.11%,94.58% 1.63%,92.5% 0);
+ --dossier-name-line:.8;--dossier-name-inline:24.33% 16%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="oxide"]{
+ --dossier-frame-left:75%;--dossier-badge-top:64.78%;
+ --dossier-portrait-top:11.89%;--dossier-portrait-bottom:36.33%;--dossier-portrait-inline:11% 11.33%;
+ --dossier-portrait-shape:polygon(77.9% 0,72.96% 3.43%,3.86% 3.86%,.21% 7.73%,0 93.13%,.43% 93.99%,6.44% 100%,
+  94.21% 100%,99.79% 94.21%,100% 5.15%,99.79% 4.51%,95.28% 0);
+ --dossier-name-line:.8167;--dossier-name-inline:18% 23.67%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="busbar"]{
+ --dossier-frame-left:100%;--dossier-badge-top:63.56%;
+ --dossier-portrait-top:8.44%;--dossier-portrait-bottom:37.56%;--dossier-portrait-inline:10% 10%;
+ --dossier-portrait-shape:polygon(6.25% 0,0 5.97%,0 94.24%,.42% 94.86%,6.25% 100%,93.75% 100%,100% 94.24%,
+  100% 6.79%,99.79% 5.76%,93.54% 0);
+ --dossier-name-line:.7778;--dossier-name-inline:17.33% 25.67%;
+}
+/* Each atlas below has five 500 × 750 cells. */
+#catalog[data-view="grid"] .artist-card:is([data-frame="ceramic"],[data-frame="transformer"],[data-frame="service-hatch"],
+ [data-frame="truss"],[data-frame="cast-aluminum"]){
+ --dossier-frame-image:url('/textures/dossier-casings-5.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="ceramic"]{
+ --dossier-frame-left:0%;--dossier-badge-top:66%;
+ --dossier-portrait-top:8.67%;--dossier-portrait-bottom:34.93%;--dossier-portrait-inline:13.8% 13.8%;
+ --dossier-portrait-shape:polygon(9.94% 0%,9.12% 0.24%,0% 8.27%,0% 93.38%,7.46% 100%,92.54% 100%,
+  99.72% 93.85%,100% 8.04%,90.88% 0.24%,90.06% 0%);
+ --dossier-name-line:.812;--dossier-name-inline:14.2% 30%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="transformer"]{
+ --dossier-frame-left:25%;--dossier-badge-top:63.33%;
+ --dossier-portrait-top:9.33%;--dossier-portrait-bottom:37.6%;--dossier-portrait-inline:11.4% 12.8%;
+ --dossier-portrait-shape:polygon(8.44% 0%,0% 7.79%,0% 91.96%,7.65% 99.25%,12.14% 100%,88.39% 100%,
+  92.35% 99.25%,100% 91.96%,100% 7.79%,94.46% 2.26%,91.56% 0%);
+ --dossier-name-line:.8147;--dossier-name-inline:17.4% 22.8%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="service-hatch"]{
+ --dossier-frame-left:50%;--dossier-badge-top:66.67%;
+ --dossier-portrait-top:9.73%;--dossier-portrait-bottom:34.27%;--dossier-portrait-inline:12% 12.2%;
+ --dossier-portrait-shape:polygon(5.54% 0%,0.53% 4.52%,0% 6.67%,0% 94.52%,0.26% 95.24%,5.54% 100%,
+  94.46% 100%,100% 95%,100% 4.76%,94.46% 0%);
+ --dossier-name-line:.8233;--dossier-name-inline:16.8% 21.2%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="truss"]{
+ --dossier-frame-left:75%;--dossier-badge-top:65.47%;
+ --dossier-portrait-top:9.87%;--dossier-portrait-bottom:35.47%;--dossier-portrait-inline:12% 12%;
+ --dossier-portrait-shape:polygon(17.11% 0%,0% 15.85%,0% 92.93%,7.63% 100%,92.37% 100%,99.47% 93.66%,
+  100% 91.46%,100% 16.1%,99.74% 15.37%,82.89% 0%);
+ --dossier-name-line:.80935;--dossier-name-inline:13.8% 23.2%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="cast-aluminum"]{
+ --dossier-frame-left:100%;--dossier-badge-top:62.67%;
+ --dossier-portrait-top:9.73%;--dossier-portrait-bottom:38.27%;--dossier-portrait-inline:13.6% 13.6%;
+ --dossier-portrait-shape:polygon(9.34% 0%,5.22% 3.08%,0% 8.21%,0% 91.79%,0.27% 92.56%,8.52% 100%,
+  91.21% 100%,99.73% 92.31%,100% 10.26%,99.73% 7.69%,91.48% 0.26%,90.66% 0%);
+ --dossier-name-line:.806;--dossier-name-inline:14.6% 14.4%;
+}
+#catalog[data-view="grid"] .artist-card:is([data-frame="sight-glass"],[data-frame="mesh-guard"],[data-frame="rescue-case"],
+ [data-frame="braided"],[data-frame="relay-cabinet"]){
+ --dossier-frame-image:url('/textures/dossier-casings-6.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="sight-glass"]{
+ --dossier-frame-left:0%;--dossier-badge-top:63.47%;
+ --dossier-portrait-top:8%;--dossier-portrait-bottom:37.47%;--dossier-portrait-inline:13.8% 14%;
+ --dossier-portrait-shape:polygon(7.76% 0%,0% 7.09%,0% 92.42%,8.31% 100%,91.69% 100%,99.72% 92.91%,
+  100% 7.09%,92.24% 0%);
+ --dossier-name-line:.814;--dossier-name-inline:13.6% 23.6%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="mesh-guard"]{
+ --dossier-frame-left:25%;--dossier-badge-top:65.73%;
+ --dossier-portrait-top:11.33%;--dossier-portrait-bottom:35.2%;--dossier-portrait-inline:15.4% 16.8%;
+ --dossier-portrait-shape:polygon(5.6% 0%,0% 4.74%,0% 95.01%,5.6% 100%,94.4% 100%,100% 95.01%,
+  100% 4.99%,94.4% 0%);
+ --dossier-name-line:.82;--dossier-name-inline:19.4% 21.6%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="rescue-case"]{
+ --dossier-frame-left:50%;--dossier-badge-top:63.73%;--dossier-badge-left:45.9%;
+ --dossier-portrait-top:9.07%;--dossier-portrait-bottom:37.2%;--dossier-portrait-inline:11.4% 19.6%;
+ --dossier-portrait-shape:polygon(7.25% 0%,2.03% 4.22%,0% 6.45%,0% 93.55%,7.25% 100%,93.04% 100%,
+  99.71% 94.04%,100% 6.45%,98.26% 4.22%,93.04% 0%);
+ --dossier-name-line:.80535;--dossier-name-inline:16% 28%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="braided"]{
+ --dossier-frame-left:75%;--dossier-badge-top:63.87%;--dossier-badge-left:45%;
+ --dossier-portrait-top:9.47%;--dossier-portrait-bottom:37.07%;--dossier-portrait-inline:12.6% 22.6%;
+ --dossier-portrait-shape:polygon(4.94% 0%,0% 3.74%,0% 95.76%,4.94% 100%,95.37% 100%,100% 96.01%,
+  100% 3.49%,95.37% 0%);
+ --dossier-name-line:.80535;--dossier-name-inline:13.8% 29.4%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="relay-cabinet"]{
+ --dossier-frame-left:100%;--dossier-badge-top:63.2%;
+ --dossier-portrait-top:8.67%;--dossier-portrait-bottom:37.73%;--dossier-portrait-inline:12.8% 15.6%;
+ --dossier-portrait-shape:polygon(7.54% 0%,6.15% 0.75%,0% 6.47%,0% 93.53%,7.26% 100%,92.74% 100%,
+  99.72% 93.78%,100% 6.72%,99.72% 5.97%,92.46% 0%);
+ --dossier-name-line:.774;--dossier-name-inline:15.4% 31.4%;
+}
+/* Wear and exposed hardware on the ten analog casings. */
+#catalog[data-view="grid"] .artist-card:is([data-frame="forged"],[data-frame="pipe-bridge"],[data-frame="locking-bar"],
+ [data-frame="enamel-rib"],[data-frame="cast-grille"]){
+ --dossier-frame-image:url('/textures/dossier-casings-7.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="forged"]{
+ --dossier-frame-left:0%;--dossier-badge-top:64%;
+ --dossier-portrait-top:9.07%;--dossier-portrait-bottom:36.8%;--dossier-portrait-inline:15.2% 15.2%;
+ --dossier-portrait-shape:polygon(5.75% 0%,4.89% 0.25%,0% 4.68%,0% 94.83%,5.75% 100%,93.97% 100%,
+  99.14% 95.81%,100% 94.83%,100% 4.68%,95.4% 0.49%,94.25% 0%);
+ --dossier-name-line:.80865;--dossier-name-inline:16.6% 25%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="pipe-bridge"]{
+ --dossier-frame-left:25%;--dossier-badge-top:66.53%;
+ --dossier-portrait-top:8.93%;--dossier-portrait-bottom:34.27%;--dossier-portrait-inline:12.4% 12.8%;
+ --dossier-portrait-shape:polygon(13.37% 0%,6.95% 0.23%,0.27% 5.87%,0% 6.57%,0% 15.02%,0.8% 15.73%,
+  0.8% 19.72%,0% 20.42%,0% 57.04%,0.8% 57.51%,0.8% 61.5%,0% 62.21%,
+  0% 83.8%,0.8% 84.27%,0.8% 88.26%,0% 88.97%,0% 92.49%,1.87% 94.6%,
+  9.89% 100%,92.78% 100%,99.73% 94.13%,99.73% 8.45%,95.99% 4.93%,89.57% 0%);
+ --dossier-name-line:.85065;--dossier-name-inline:19.2% 17.8%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="locking-bar"]{
+ --dossier-frame-left:50%;--dossier-badge-top:65.33%;--dossier-badge-left:43.8%;
+ --dossier-portrait-top:9.73%;--dossier-portrait-bottom:34.8%;--dossier-portrait-inline:7.2% 19.6%;
+ --dossier-portrait-shape:polygon(6.56% 0%,0.27% 5.29%,0% 6.73%,0% 93.99%,6.56% 100%,93.44% 100%,
+  100% 93.99%,99.73% 5.29%,93.72% 0%);
+ --dossier-name-line:.79465;--dossier-name-inline:10.4% 22.8%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="enamel-rib"]{
+ --dossier-frame-left:75%;--dossier-badge-top:67.47%;
+ --dossier-portrait-top:6.93%;--dossier-portrait-bottom:33.33%;--dossier-portrait-inline:11% 8.8%;
+ --dossier-portrait-shape:polygon(30.92% 0%,28.68% 0.67%,25.19% 2.9%,3.74% 13.62%,0.75% 15.4%,0% 16.52%,
+  0% 91.29%,0.25% 91.96%,8.98% 100%,95.76% 99.55%,99.75% 95.98%,100% 89.73%,
+  99.25% 88.84%,99.25% 85.04%,99.5% 83.04%,100% 82.59%,100% 27.01%,99.25% 26.34%,
+  99.25% 20.54%,99.75% 20.09%,99.75% 4.24%,96.51% 1.12%,88.28% 0.89%,87.53% 0%);
+ --dossier-name-line:.82465;--dossier-name-inline:13.2% 18.2%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="cast-grille"]{
+ --dossier-frame-left:100%;--dossier-badge-top:63.07%;--dossier-badge-left:47%;
+ --dossier-portrait-top:8.53%;--dossier-portrait-bottom:37.73%;--dossier-portrait-inline:9.6% 15.6%;
+ --dossier-portrait-shape:polygon(11.23% 0%,1.87% 8.93%,0% 11.41%,0.27% 78.91%,1.07% 79.9%,1.07% 84.86%,
+  0.53% 85.11%,0.53% 94.79%,6.15% 100%,90.11% 100%,94.39% 99.5%,95.72% 98.26%,
+  100% 93.3%,100% 5.21%,94.92% 0%);
+ --dossier-name-line:.83;--dossier-name-inline:10.8% 24%;
+}
+#catalog[data-view="grid"] .artist-card:is([data-frame="toggle-bank"],[data-frame="angle-cage"],[data-frame="venturi"],
+ [data-frame="spring-saddle"],[data-frame="chain-drive"]){
+ --dossier-frame-image:url('/textures/dossier-casings-8.webp');
+ --dossier-frame-width:500%;--dossier-frame-height:100%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="toggle-bank"]{
+ --dossier-frame-left:0%;--dossier-badge-top:64.93%;--dossier-badge-left:53.6%;
+ --dossier-portrait-top:8.93%;--dossier-portrait-bottom:35.87%;--dossier-portrait-inline:20.8% 13.6%;
+ --dossier-portrait-shape:polygon(5.79% 0%,4.88% 0.24%,0% 4.59%,0% 94.93%,0.3% 95.65%,5.79% 100%,
+  93.9% 100%,99.7% 95.65%,100% 5.07%,98.48% 3.38%,93.9% 0%);
+ --dossier-name-line:.82335;--dossier-name-inline:13.6% 12.6%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="angle-cage"]{
+ --dossier-frame-left:25%;--dossier-badge-top:69.73%;
+ --dossier-portrait-top:4.4%;--dossier-portrait-bottom:31.07%;--dossier-portrait-inline:6.2% 7.2%;
+ --dossier-portrait-shape:polygon(7.16% 0%,6% 0.41%,2.08% 3.72%,1.39% 6.2%,0% 7.44%,0.23% 71.28%,
+  1.85% 72.11%,5.54% 78.1%,32.1% 100%,94.92% 100%,99.54% 96.28%,99.77% 94.21%,
+  99.77% 41.32%,98.85% 40.91%,98.85% 36.78%,99.77% 36.16%,100% 17.77%,98.85% 16.74%,
+  98.85% 14.46%,98.38% 13.22%,84.53% 0.83%,81.99% 0%);
+ --dossier-name-line:.854;--dossier-name-inline:13.8% 13.6%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="venturi"]{
+ --dossier-frame-left:50%;--dossier-badge-top:61.87%;--dossier-badge-left:44.2%;
+ --dossier-portrait-top:9.07%;--dossier-portrait-bottom:38.93%;--dossier-portrait-inline:9% 20.6%;
+ --dossier-portrait-shape:polygon(6.25% 0%,0% 5.64%,0% 94.62%,5.97% 100%,94.03% 100%,100% 94.87%,
+  100% 5.13%,94.6% 0%);
+ --dossier-name-line:.774;--dossier-name-inline:9.8% 15.8%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="spring-saddle"]{
+ --dossier-frame-left:75%;--dossier-badge-top:68%;--dossier-badge-left:46.8%;
+ --dossier-portrait-top:9.87%;--dossier-portrait-bottom:32.8%;--dossier-portrait-inline:11.2% 17.6%;
+ --dossier-portrait-shape:polygon(7.02% 0%,0% 5.58%,0% 93.72%,7.58% 100%,93.54% 100%,100% 94.88%,
+  100% 8.6%,87.64% 0%);
+ --dossier-name-line:.8553;--dossier-name-inline:18.4% 20.2%;
+}
+#catalog[data-view="grid"] .artist-card[data-frame="chain-drive"]{
+ --dossier-frame-left:100%;--dossier-badge-top:69.6%;
+ --dossier-portrait-top:7.47%;--dossier-portrait-bottom:31.2%;--dossier-portrait-inline:14.2% 12.8%;
+ --dossier-portrait-shape:polygon(10.41% 0%,9.86% 0.43%,5.48% 0.87%,0% 5.43%,0.27% 91.96%,9.86% 99.57%,
+  19.73% 100%,90.41% 99.57%,99.45% 92.61%,99.45% 88.91%,100% 88.04%,99.73% 7.83%,
+  92.33% 1.09%,90.41% 0%);
+ --dossier-name-line:.852;--dossier-name-inline:21.2% 15.8%;
+}
+#catalog[data-view="grid"] .artist-card:is(:hover,:focus-within){
+ transform:translateY(-2px);
+ filter:drop-shadow(0 0 5px color-mix(in srgb,var(--card-hover-color) 62%,transparent));
+}
+#catalog[data-view="grid"] .artist-card>.art{
+ position:absolute;width:auto;height:auto;aspect-ratio:auto;
+ inset-block:calc(var(--dossier-portrait-top) * var(--dossier-upper-scale))
+  calc(100% - (100% - var(--dossier-portrait-bottom)) * var(--dossier-upper-scale));
+ inset-inline:var(--dossier-portrait-inline);
+ border:0;border-radius:0;background:#0b1114;box-shadow:none;clip-path:var(--dossier-portrait-shape);
+}
+#catalog[data-view="grid"] .artist-card>.art::after{content:none}
+#catalog[data-view="grid"] .artist-card>.art>img{
+ filter:none;transform:none;will-change:auto;
+ transition:transform .4s var(--card-hover-ease)!important;
+}
+#catalog[data-view="grid"] .artist-card:is(:hover,:focus-within)>.art>img{transform:scale(1.025)}
+#catalog[data-view="grid"] .artist-card>.art-region-badge{
+ z-index:12;top:calc(var(--dossier-badge-top,65%) * var(--dossier-upper-scale));
+ right:auto;bottom:auto;left:var(--dossier-badge-left,50%);transform:translate(-50%,-50%);
+ width:clamp(38px,35cqi,68px);
+}
+#catalog[data-view="grid"] .card-edit--image{
+ border:1px solid #66767d;border-radius:3px!important;
+ background:#131d22ed;color:#edf1f2;box-shadow:0 2px 5px #0009;
+}
+#catalog[data-view="grid"] .card-edit--image:is(:hover,:focus-visible){
+ border-color:#d4b57b;background:#263135;color:#ffe3ac;
+}
+#catalog[data-view="grid"] [data-frame="cage"]>.art>.card-edit--image{bottom:23%}
+#catalog[data-view="grid"] [data-frame="strut"]>.art>.card-edit--image{bottom:calc(5% + 8px)}
+/* All of the casings in a row share the label height and top edge. */
+#catalog[data-view="grid"] .artist-card>.dossier-labels{
+ --dossier-label-gutter:clamp(5px,5.8cqi,13px);
+ z-index:12;
+ inset-block:8% auto;inset-inline:var(--dossier-portrait-inline);
+ height:clamp(19px,16cqi,25px);margin-inline:var(--dossier-label-gutter);container-type:size;
+ --dossier-tag-font:clamp(7px,6.75cqi,11px);
+ --dossier-tag-height:100cqh;
+ --dossier-tag-padding:3px;
+}
+#catalog[data-view="grid"] .dossier-labels>.dossier-tags:has(>.art-badges:only-child){
+ --dossier-tag-min-width:calc(130cqh + 10px);
+}
+#catalog[data-view="grid"] .dossier-tags .rating-tag{color:var(--card-hover-color)}
+#catalog[data-view="grid"] [data-frame="cage"]>.dossier-labels{margin-inline-start:max(var(--dossier-label-gutter),7cqi)}
+#catalog[data-view="grid"] [data-frame="truss"]>.dossier-labels{--dossier-label-gutter:max(5px,5.8cqi)}
+#catalog[data-view="grid"] .artist-card-caption{
+ --ticker-margin:auto;
+ position:absolute;top:calc(var(--dossier-aligned-line) * 100%);inset-inline:var(--dossier-name-inline);
+ transform:translateY(-50%);min-height:0;padding:0;
+ border:0;border-radius:0;background:none;box-shadow:none;
+}
+#catalog[data-view="grid"] .artist-card-caption h2{
+ width:100%;font-size:min(8cqi,var(--caption-font,11px));line-height:1.35;
+ color:#fff;text-shadow:0 1px #080808,0 0 4px #ffffff45;
+}
+#catalog[data-view="grid"] .card-hit-area:focus-visible{outline:2px solid var(--card-hover-color);outline-offset:-2px;border-radius:9px}
+@media(prefers-reduced-motion:reduce){
+ #catalog[data-view="grid"] .artist-card{transition:none!important}
+ #catalog[data-view="grid"] .artist-card:is(:hover,:focus-within){transform:none}
+ #catalog[data-view="grid"] .artist-card:is(:hover,:focus-within)>.art>img{transform:none;transition:none!important}
+}
+
+/* Keep this shared component independent of the legacy page-specific search skins. */
+#root .input-search.archive-search,
+#root .input-search.archive-search:focus-within{
+ display:flex;align-items:stretch;gap:0;position:relative;isolation:isolate;
+ height:48px;min-height:48px;min-width:0;box-sizing:border-box;padding:3px;
+ border:2px solid;border-color:var(--steel-bevel,#8a969b #374148 #3a444a #77858b);border-radius:2px;
+ outline:0;background:var(--steel-body,#20272b);box-shadow:inset 0 0 0 1px #060c10,0 2px 2px #0008;
+ color:var(--steel-label,#bbc5c9);transition:none;
+}
+#root .input-search.archive-search::before,
+#root .input-search.archive-search::after{display:none!important}
+#root .archive-search>.archive-search-icon,
+#root .archive-search>.archive-search-reset{
+ display:grid;place-items:center;position:relative;flex:0 0 40px;width:40px;height:auto;min-height:0;
+ margin:0;padding:0;box-sizing:border-box;border:0;border-radius:0;outline:0;
+ color:var(--steel-label,#b1bdc3);background:var(--steel-key,#30383e);box-shadow:inset 0 1px #87989c26;
+ filter:none;transform:none;transition:color .15s,background .15s;
+}
+#root .archive-search>.archive-search-icon{border-right:1px solid var(--steel-edge,#596970);color:#cfb675}
+#root .archive-search>.archive-search-reset{border-left:1px solid var(--steel-edge,#596970)}
+#root .archive-search>button:hover:not(:disabled){color:#ffe4a6;background:#463b30}
+#root .archive-search>button:focus-visible{outline:2px solid #e6bc72;outline-offset:-3px}
+#root .archive-search>button:disabled{opacity:1;color:var(--steel-highlight,#687278);cursor:default}
+#root .archive-search .archive-search-field{
+ display:flex;align-items:stretch;flex:1 1 0;min-width:0;position:relative;isolation:isolate;margin:0;padding:0;
+ background:repeating-linear-gradient(135deg,#77584812 0 2px,transparent 2px 9px),repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 4px),var(--steel-recess,#10171b);
+ box-shadow:inset 0 2px 5px #000b;transition:box-shadow .15s,background-color .15s;
+}
+#root .archive-search .archive-search-field:focus-within{
+ background-color:#211d16;
+ box-shadow:inset 0 -2px #dcb76c,inset 0 0 13px #dda85027,inset 0 1px #bd975a44;
+}
+#root .archive-search .archive-search-field>input{
+ display:block;position:relative;inset:auto;flex:1 1 0;width:100%;min-width:0;height:100%;min-height:0;
+ margin:0;padding:0 12px!important;border:0!important;border-radius:0;outline:0!important;
+ background:transparent!important;box-shadow:none!important;color:#ebe6cc;caret-color:#ffdf89;
+ font:400 10px/1.7 'Press Start 2P',ui-monospace,monospace;letter-spacing:0;text-transform:none;
+}
+#root .archive-search input::placeholder{color:var(--steel-label,#a7b0b6);opacity:1}
+#root .archive-search input::-webkit-search-cancel-button,
+#root .archive-search input::-webkit-search-decoration{display:none}
+#root .archive-search[data-disabled="true"] .archive-search-field{opacity:.6}
+@media(max-width:700px){
+ #root .input-search.archive-search{height:44px;min-height:44px}
+ #root .archive-search>.archive-search-icon,#root .archive-search>.archive-search-reset{flex-basis:34px;width:34px}
+ #root .archive-search .archive-search-field>input{font-size:9px;padding-inline:9px!important}
+}
+
+/* Use the same casting, signal instruments and glass as the full archive console. */
+.artist-name-preview{
+ --preview-pixel:'Press Start 2P',ui-monospace,monospace;
+ position:fixed;z-index:1000;isolation:isolate;pointer-events:none;overflow:clip;
+ display:grid;grid-template-columns:30% minmax(0,1fr);align-items:center;gap:12px;padding:15px 19px;
+ filter:drop-shadow(0 3px 0 #090a0b) drop-shadow(0 12px 13px #000b);
+ transform:translateY(-100%);animation:artist-name-preview-in .15s ease-out;
+}
+.artist-name-preview>.cabinet-shell{--cabinet-cut:11px;--cabinet-rim:5px;box-shadow:none}
+.artist-name-preview.is-below{transform:none;animation-name:artist-name-preview-below}
+.artist-name-preview-image{
+ position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;
+ border:4px solid;border-color:#0b1013 #555e62 #8c9798 #272e30;border-radius:8px;
+ background:radial-gradient(ellipse,#3f4746,#101415);color:#e7cf91;
+ box-shadow:0 0 0 1px #111,0 0 0 3px #495256,0 -3px 0 1px #848d90,0 4px 0 1px #0a0b0c;
+ font:400 24px/1 var(--preview-pixel);
+}
+.artist-name-preview-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.artist-name-preview-image::after{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(135deg,#f4fdff1a 0 23%,transparent 24%),repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px);
+ box-shadow:inset 0 0 0 1px #030404,inset 0 1px 6px #0009;
+}
+.artist-name-preview-details{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.artist-name-preview-heading{
+ display:flex;align-items:center;gap:10px;min-height:22px;
+ color:#ffe0a5;font:400 9px/1.4 var(--preview-pixel);text-transform:uppercase;
+}
+.artist-name-preview-heading>span:first-child{
+ padding:4px 10px 3px;border:1px solid;border-color:#d28a56 #582416 #2d160e #b9663a;
+ background:var(--cabinet-scanlines),var(--cabinet-enamel);box-shadow:0 1px 2px #000b;text-shadow:0 1px #260c02;
+}
+.artist-name-preview-heading>i{
+ flex:1;height:12px;max-width:60px;margin-right:auto;transform:skewX(-18deg);
+ background:repeating-linear-gradient(90deg,#17191b 0 3px,#626766 4px,transparent 5px 8px);
+}
+.artist-name-preview-heading .art-region-badge{position:static;flex:none;width:37px;height:26px}
+.artist-name-preview-heading .art-region-badge img{display:block;width:100%;height:100%;padding:5px 7px;object-fit:contain}
+.artist-name-preview-screen{
+ min-width:0;padding:8px 9px 6px;border:2px solid;border-color:#090b0c #596268 #727d81 #131719;border-radius:3px;
+ background:var(--cabinet-glass);box-shadow:inset 0 2px 5px #000c,0 1px #08090a;
+}
+.artist-name-preview-name{
+ display:block;margin:0 0 6px;color:#fff8e5;overflow-wrap:anywhere;
+ font:400 clamp(9px,2.6vw,12px)/1.45 var(--preview-pixel);text-shadow:0 2px #080807,0 0 7px #ffe4af42;
+}
+.artist-name-preview-tags{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.artist-name-preview-tags span{
+ max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ padding:4px 6px;border:1px solid;border-color:#596165 #16191b #080909 #444a4a;border-radius:2px;
+ background:linear-gradient(#303638,#171a1b);color:#deddd2;box-shadow:0 0 0 1px #070a0b;
+ font:400 8px/1.3 var(--preview-pixel);text-shadow:0 1px #060707;
+}
+.artist-name-preview-tags .artist-name-preview-rating{
+ color:var(--name-rank);background:linear-gradient(var(--name-rank-bg),#111416);
+ border-top-color:var(--name-rank-border);text-shadow:0 0 6px var(--name-rank-border);
+}
+.artist-name-preview-rating::before{
+ content:"";display:inline-block;width:4px;height:4px;vertical-align:middle;margin-right:5px;
+ background:currentColor;box-shadow:0 0 5px currentColor;
+}
+.artist-name-preview .dossier-instruments{
+ position:relative;inset:auto;--instrument-light:#e4c589;--instrument-accent:var(--name-rank);
+ --instrument-rest:#918b7c;--instrument-duration:500ms;
+}
+@media(max-width:380px){
+ .artist-name-preview{gap:9px;padding:14px 16px;grid-template-columns:28% minmax(0,1fr)}
+ .artist-name-preview .dossier-instruments{display:none}
+ .artist-name-preview-screen{padding:6px}
+ .artist-name-preview-tags span{padding:3px 4px;font-size:7px}
+}
+.artist-name-preview[data-short]{grid-template-columns:58px minmax(0,1fr);padding-block:12px}
+.artist-name-preview[data-short] :is(.dossier-instruments,.artist-name-preview-heading){display:none}
+.artist-name-preview[data-short] .artist-name-preview-screen{padding:5px 6px}
+.artist-name-preview[data-short] .artist-name-preview-name{
+ font-size:9px;line-height:1.2;margin-bottom:4px;
+}
+@keyframes artist-name-preview-in{from{opacity:0;transform:translateY(calc(-100% + 4px))}to{opacity:1;transform:translateY(-100%)}}
+@keyframes artist-name-preview-below{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.artist-name-preview{animation:none}}

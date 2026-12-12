@@ -7,16 +7,50 @@ export function materialHash(id:string,seed=0x5e2d3a91){
  return (hash^(hash>>>13))>>>0;
 }
 
+export const dossierModels=['tape','radar','recorder','switchboard','scope','receiver','tuner','relay',
+ 'gyro','vector','cipher','valve','patch','sonar','laser'] as const;
+export type DossierModel=typeof dossierModels[number];
+
+function assignDossierVariants<Variant extends string>(ids:readonly string[],variants:readonly Variant[],seed:number,spacing:number){
+ const result=new Map<string,Variant>(),recent:Variant[]=[];
+ for(const id of ids){
+  const start=materialHash(id,seed)%variants.length;
+  let variant=variants[start];
+  for(let step=0;step<variants.length;step++){
+   const candidate=variants[(start+step)%variants.length];
+   if(!recent.includes(candidate)){variant=candidate;break;}
+  }
+  result.set(id,variant);recent.push(variant);
+  if(recent.length>spacing)recent.shift();
+ }
+ return result;
+}
+
+export function dossierModelsFor(ids:readonly string[]){
+ return assignDossierVariants(ids,dossierModels,0x5a29c817,7);
+}
+
+const dossierFrames=[
+ 'pipes','cage','conduit','alloy','heatsink','latches',
+ 'rackmount','relay','shockmount','copper-loop','bayonet',
+ 'punchplate','strut','gearcase','oxide','busbar',
+ 'ceramic','transformer','service-hatch','truss','cast-aluminum',
+ 'sight-glass','mesh-guard','rescue-case','braided','relay-cabinet',
+ 'forged','pipe-bridge','locking-bar','enamel-rib','cast-grille',
+ 'toggle-bank','angle-cage','venturi','spring-saddle','chain-drive',
+] as const;
+
+export function dossierFramesFor(ids:readonly string[]){
+ return assignDossierVariants(ids,dossierFrames,0xbb8a321e,8);
+}
+
 // Keep each casing's crop and patina attached to the record when it moves.
 export function cardMaterial(id:string):CSSProperties{
- const grain=materialHash(id),light=materialHash(id,0x1a7c4f63),panel=materialHash(id,0x71af9d23);
+ const grain=materialHash(id),light=materialHash(id,0x1a7c4f63);
  return {
   '--case-grain-x':`${grain%1024}px`,
   '--case-grain-y':`${(grain>>>10)%1024}px`,
   '--case-grain-size':`${280+(grain>>>20)%201}px`,
-  '--case-panel-x':`${panel%1024}px`,
-  '--case-panel-y':`${(panel>>>10)%1024}px`,
-  '--case-panel-size':`${260+(panel>>>20)%181}px`,
   '--case-brush-angle':`${64+light%57}deg`,
   '--case-patina-x':`${12+(light>>>8)%77}%`,
   '--case-patina-y':`${15+(light>>>16)%71}%`,

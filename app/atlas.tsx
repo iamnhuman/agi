@@ -1,22 +1,42 @@
 'use client';
-import {Fragment,useState,useEffect,useLayoutEffect,useRef} from 'react';
+import {useCallback,useState,useEffect,useLayoutEffect,useMemo,useRef,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {catalogUrl,adminUrl,showLocalAdmin} from '@/client/config';
 import ArtistMap from './artist-map';
 import ArtistCanvasDeck from './artist-canvas-deck';
 import CatalogRatingToggle from './catalog-rating-toggle';
-import {cardMaterial} from './card-material';
-import DossierInstruments,{trackDossierPointer,resetDossierPointer} from './dossier-instruments';
-import {DossierCasework,DossierMachine,dossierChassis,TransportWing} from './archive-hardware';
+import {cardMaterial,dossierFramesFor,dossierModelsFor} from './card-material';
+import {connectCardNameScroll} from './card-name-scroll';
+import {DossierCasework} from './archive-hardware';
+import DossierInstruments from './dossier-instruments';
 import {defaultSections,type Artist,type Section} from '@/lib/types';
 import {matchesArtistSearch} from '@/lib/artist-search';
-import {ArrowUpRight, Search, Grid2X2, List, Network, Layers3, Pencil, Radio, UsersRound, Shuffle, ListOrdered, RotateCcw, Type, Menu, X} from 'lucide-react';
+import {getCatalogPage,type CatalogPageSelection} from '@/lib/catalog-pagination';
+import {ArrowUp, ArrowUpRight, Grid2X2, PanelTop, List, Network, Layers3, Pencil, Radio, UsersRound, Shuffle, ListOrdered, Type, Menu, X} from 'lucide-react';
 import SignalRain from './signal-rain';
 import {paintSignalScanlines,signalHash,signalRasterScale} from './signal-screen';
 import {createPixelBubbleRenderer,PIXEL_BUBBLE_DURATION} from './pixel-bubble';
 import {resolveClientIp,type ClientIpStatus} from './client-signal';
 import CommandDeck from '@/client/command-deck';
-import HoverSmoke from '@/client/hover-smoke';
+import type {ImageReadiness} from '@/client/image-readiness';
+import CardVhsOverlay from '@/client/card-vhs-overlay';
+import {CabinetShell,CatalogMarquee} from '@/client/cabinet-casework';
+import ArchiveSearch from '@/client/archive-search';
+
+const catalogViews=[
+ [Grid2X2,'grid','Карточки-досье'],
+ [PanelTop,'compact','Компактные карточки'],
+ [Type,'names','Имена'],
+ [List,'list','Реестр'],
+ [Layers3,'deck','Трёхмерная колода'],
+ [Network,'map','Тактическая карта'],
+] as const;
+type CatalogView=(typeof catalogViews)[number][1];
+const catalogSizes=['sm','md','lg'] as const;
+type CatalogSize=(typeof catalogSizes)[number];
+const defaultCatalogSize:CatalogSize='md';
+const defaultListSize:CatalogSize='lg';
+const defaultCatalogFilters={section:'all',kind:'all',rating:'all',q:'',sortMode:'posting' as 'posting'|'random',shuffleSeed:0};
 
 const cuneiformGlyphs=[
   ...Array.from({length:96},(_,index)=>String.fromCodePoint(0x12000+index)),
@@ -211,69 +231,56 @@ function PixelSignalConsole({active,revision,ip}:{active:boolean;revision:string
  return <canvas ref={ref} className="pixel-console-canvas" aria-hidden="true"/>;
 }
 
-function ArtistName({name,fitToCard}:{name:string;fitToCard:boolean}){
- const ref=useRef<HTMLSpanElement>(null);
- const hasNaturalBreak=/[\s._-]/.test(name);
- useEffect(()=>{
-  const element=ref.current;
-  if(!element)return;
-  element.style.removeProperty('font-size');
-  if(!fitToCard||hasNaturalBreak)return;
-  const cardInfo=element.closest('.card-info');
-  if(!cardInfo)return;
-  let active=true;
-  const fit=()=>{
-   element.style.removeProperty('font-size');
-   const available=element.clientWidth;
-   if(!available)return;
-   const preferred=parseFloat(getComputedStyle(element).fontSize);
-   const required=element.scrollWidth;
-   if(required>available){
-    const size=Math.max(11,Math.floor(preferred*(available-2)/required*10)/10);
-    element.style.fontSize=`${size}px`;
-   }
-  };
-  const observer=new ResizeObserver(fit);
-  observer.observe(cardInfo);
-  document.fonts.ready.then(()=>{if(active)fit();});
-  return()=>{active=false;observer.disconnect();};
- },[name,fitToCard,hasNaturalBreak]);
- const parts=name.split(/([._-])/);
- return <span ref={ref} className="artist-name" data-phrase={hasNaturalBreak} title={name}>{parts.map((part,index)=><Fragment key={index}>{part}{/[._-]/.test(part)&&<wbr/>}</Fragment>)}</span>;
+function CardNameScreen({name}:{name:string}){
+ const screen=useRef<HTMLSpanElement>(null);
+ useEffect(()=>screen.current?connectCardNameScroll(screen.current):undefined,[name]);
+ return <span className="card-name-screen" ref={screen}>
+  <span className="card-name-text">{name}</span>
+  <span className="card-name-track" aria-hidden="true"><span>{name}</span><span>{name}</span></span>
+ </span>;
 }
 
-function ArtistTicker({name}:{name:string}){
- const screenRef=useRef<HTMLSpanElement>(null),copyRef=useRef<HTMLSpanElement>(null);
- useEffect(()=>{
-  const screen=screenRef.current,copy=copyRef.current;
-  if(!screen||!copy)return;
- let active=true;
-  const fit=()=>{
-   const available=screen.clientWidth-12;
-   if(available<=0)return;
-   const range=document.createRange();
-   range.selectNodeContents(copy);
-   const required=range.getBoundingClientRect().width;
-   if(!required)return;
-   screen.dataset.overflow=required>available?'true':'false';
-   const repeatWidth=required+parseFloat(getComputedStyle(copy).fontSize)*1.2;
-   screen.style.setProperty('--ticker-duration',`${Math.max(6,Math.min(14,repeatWidth/16))}s`);
-  };
-  const observer=new ResizeObserver(fit);
-  observer.observe(screen);
-  document.fonts.ready.then(()=>{if(active)fit();});
-  return()=>{active=false;observer.disconnect();};
- },[name]);
- return <span ref={screenRef} className="card-name-screen" aria-label={name} title={name}>
-  <span className="card-name-track" aria-hidden="true">
-   <span ref={copyRef} className="card-name-copy">{name}</span>
-   {Array.from({length:4},(_,index)=><span className="card-name-copy" key={index}>{name}</span>)}
-  </span>
+function ArtistCardCaption({name}:{name:string}){
+ return <div className="artist-card-caption"><h2 title={name}><CardNameScreen name={name}/></h2></div>;
+}
+
+function ArtistPortrait({image,name}:Pick<Artist,'image'|'name'>){
+ const [readiness,setReadiness]=useState<ImageReadiness>('loading');
+ if(!image||readiness==='error')return <div className="missing-avatar" role="img" aria-label="Аватарка отсутствует">
+  <span aria-hidden="true">×</span>
+ </div>;
+ return <img className="artist-portrait" src={image} alt={name} loading="lazy" draggable={false}
+  referrerPolicy="no-referrer" data-ready={readiness==='ready'||undefined}
+  onLoad={()=>setReadiness('ready')} onError={()=>setReadiness('error')}/>;
+}
+
+function ArtistCardTags({artist,showRatings,variant}:{artist:Artist;showRatings:boolean;variant:'grid'|'compact'}){
+ const kind=artist.kind==='collective'?{Icon:UsersRound,label:'Проект'}:artist.kind==='media'?{Icon:Radio,label:'Медиа'}:null;
+ const rating=artist.rating||'A';
+ const platform=artist.platform==='Instagram'?'IG':artist.platform==='Telegram'?'TG':artist.platform.slice(0,2);
+ const labelWidths={
+  '--dossier-kind-chars':kind?.label.length??0,
+  '--dossier-rating-chars':showRatings?rating.length:0,
+ } as CSSProperties;
+ const tags=(showRatings||kind)&&<div className="dossier-tags" style={labelWidths}>
+   {kind&&<span className="record-type record-type--avatar" title={kind.label}>
+    <kind.Icon size={13} aria-hidden="true"/><span className="record-type-label">{kind.label}</span>
+   </span>}
+   {showRatings&&<span className="art-badges"><span className={`rating-tag rating-${rating.toLowerCase()}`}>{rating}</span></span>}
+  </div>;
+ const source=<span className="art-platform-tag" aria-hidden="true"><span className="platform-label"><span className="platform-short">{platform}</span><ArrowUpRight size={13}/></span></span>;
+ return variant==='compact'?<>{tags}{source}</>:<div className="dossier-labels">{tags}{source}</div>;
+}
+
+function ArtistRegionBadge({section}:{section:Artist['section']}){
+ if(section!=='world'&&section!=='runet')return null;
+ const world=section==='world';
+ return <span className="art-region-badge">
+  <img src={world?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt={world?'Мир':'Рунет'} loading="lazy" decoding="async"/>
  </span>;
 }
 
 export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
- const footerRef=useRef<HTMLElement>(null);
  const [signalOpen,setSignalOpen]=useState(false);
  const [bubbleActive,setBubbleActive]=useState(false);
  const bubbleCanvasRef=useRef<HTMLCanvasElement>(null);
@@ -282,14 +289,6 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
  const telemetryRef=useRef<string[]>([]);
  const telemetryCursorRef=useRef(0);
  const [consoleState,setConsoleState]=useState<SignalConsoleState>({lines:[],line:0,chars:0,pause:0});
- useEffect(()=>{
-  const footer=footerRef.current;if(!footer)return;
-  let visible=false;
-  const update=()=>{footer.dataset.transportRunning=String(visible&&!document.hidden);};
-  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();});
-  observer.observe(footer);document.addEventListener('visibilitychange',update);
-  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);};
- },[]);
  useLayoutEffect(()=>{
   if(!signalOpen)return;
   const root=document.documentElement,body=document.body;
@@ -410,7 +409,7 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
   onBlur:()=>setSignalOpen(false),
   onKeyDown:(event:React.KeyboardEvent<HTMLElement>)=>{if(event.key==='Escape')setSignalOpen(false);},
  };
- const toyotaMarkContent=<><svg viewBox="0 0 60 40" aria-hidden="true" shapeRendering="crispEdges">{toyotaPixelRuns.map(({x,y,width})=><rect key={`${x}-${y}`} x={x} y={y} width={width} height="1"/>)}</svg><svg className="toyota-wordmark" viewBox="0 0 60 9" aria-hidden="true" shapeRendering="crispEdges">{toyotaWordRuns.map(({x,y})=><rect key={`${x}-${y}`} x={x} y={y} width="1" height="1"/>)}</svg><span className="toyota-signal-prompt" aria-hidden="true">{homeHref?'НА ГЛАВНУЮ':'ОТКРЫТЬ ПАСХАЛКУ'}</span></>;
+ const toyotaMarkContent=<><svg viewBox="0 0 60 40" aria-hidden="true" shapeRendering="crispEdges">{toyotaPixelRuns.map(({x,y,width})=><rect key={`${x}-${y}`} x={x} y={y} width={width} height="1"/>)}</svg><svg className="toyota-wordmark" viewBox="0 0 60 9" aria-hidden="true" shapeRendering="crispEdges">{toyotaWordRuns.map(({x,y})=><rect key={`${x}-${y}`} x={x} y={y} width="1" height="1"/>)}</svg></>;
  const transmission=signalOpen?createPortal(<div className="manifesto manifesto-overlay" data-open="true">
   <div id="toyota-transmission" className="manifesto-transmission">
    <SignalRain active={signalOpen}/>
@@ -423,173 +422,205 @@ export function ToyotaFooter({homeHref}:{homeHref?:string}={}){
     </div>
     <PixelSignalConsole active={signalOpen} revision={`${consoleState.line}:${consoleState.chars}:${consoleState.pause}`} ip={clientIp.value}/>
    </div>
+   <div className="manifesto-zalgo" data-play={bubbleActive} style={{'--bubble-duration':`${PIXEL_BUBBLE_DURATION}ms`} as React.CSSProperties} aria-hidden="true"><canvas ref={bubbleCanvasRef} className="comic-bubble-canvas" width="300" height="100"/></div>
+   <button className="toyota-transmission-mark" type="button" tabIndex={-1} aria-label="Закрыть трансляцию" onClick={()=>setSignalOpen(false)}>{toyotaMarkContent}</button>
   </div>
  </div>,document.body):null;
- return <><footer ref={footerRef} className="command-footer command-footer--transport" data-signal-open={signalOpen}>
-  <div className="command-footer-rail"><span className="transport-title">КОНЕЦ ЛЕНТЫ</span><span className="transport-brand"><i aria-hidden="true"/>ИИЗМ</span></div>
-  <div className="footer-transport" aria-hidden="true"><TransportWing/><span className="transport-bridge"><i/><i/><i/></span><TransportWing right/></div>
-  <div className="command-footer-rail command-footer-rail--bottom"><span className="transport-credit">СОБРАНО ЧЕЛОВЕКОМ</span><button className="footer-return" type="button" onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>К НАЧАЛУ <span aria-hidden="true">↑</span></button></div>
-  <div className="manifesto" data-open={signalOpen}>
-  <div className="toyota-mark-frame">
-  <div className="manifesto-zalgo" data-play={bubbleActive} style={{'--bubble-duration':`${PIXEL_BUBBLE_DURATION}ms`} as React.CSSProperties} aria-hidden="true"><canvas ref={bubbleCanvasRef} className="comic-bubble-canvas" width="300" height="100"/></div>
-  {homeHref?<a {...toyotaMarkProps} href={homeHref} aria-label="Toyota: перейти на главную">{toyotaMarkContent}</a>:<button {...toyotaMarkProps} type="button" aria-label="Toyota: открыть пасхалку" onClick={()=>{if(window.matchMedia('(hover: none)').matches)setSignalOpen(open=>!open);else setSignalOpen(true);}}>{toyotaMarkContent}</button>}
+ return <><footer className={homeHref?'command-footer':'command-footer command-footer--archive'}>
+  <CabinetShell/>
+  <div className="command-footer-credits">
+   <strong>Конец ленты</strong>
+   <span>Собрано человеком</span>
   </div>
- </div></footer>{transmission}</>;
-}
-
-function PreviewNameScreen({name}:{name:string}){
- const screenRef=useRef<HTMLElement>(null),windowRef=useRef<HTMLSpanElement>(null),copyRef=useRef<HTMLSpanElement>(null);
- useEffect(()=>{
-  const screen=screenRef.current,viewport=windowRef.current,copy=copyRef.current;
-  if(!screen||!viewport||!copy)return;
-  let active=true;
-  const fit=()=>{
-   const overflow=Math.max(0,copy.scrollWidth-viewport.clientWidth);
-   screen.dataset.overflow=overflow>1?'true':'false';
-   screen.style.setProperty('--preview-name-travel',`${overflow}px`);
-   screen.style.setProperty('--preview-name-duration',`${Math.max(4,Math.min(12,overflow/18*2+1.5))}s`);
-  };
-  const observer=new ResizeObserver(fit);
-  observer.observe(viewport);observer.observe(copy);
-  fit();document.fonts.ready.then(()=>{if(active)fit();});
-  return()=>{active=false;observer.disconnect();};
- },[name]);
- return <strong ref={screenRef} className="artist-name-preview-name"><span ref={windowRef} className="artist-name-preview-name-window"><span ref={copyRef} className="artist-name-preview-name-copy">{name}</span></span></strong>;
+  <div className="manifesto" data-open={signalOpen}>
+   <div className="toyota-mark-frame">
+    {homeHref?<a {...toyotaMarkProps} href={homeHref} aria-label="Toyota: перейти на главную">{toyotaMarkContent}</a>:<button {...toyotaMarkProps} type="button" aria-label="Toyota" onClick={()=>{if(window.matchMedia('(hover: none)').matches)setSignalOpen(open=>!open);else setSignalOpen(true);}}>{toyotaMarkContent}</button>}
+   </div>
+  </div>
+  <div className="command-footer-controls">
+   <button className="footer-return" type="button" onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>К началу <ArrowUp size={15} aria-hidden="true"/></button>
+  </div>
+ </footer>{transmission}</>;
 }
 
 function ArtistNameFlow({artists,showRatings}:{artists:Artist[];showRatings:boolean}){
- const [preview,setPreview]=useState<{artist:Artist;left:number;top:number;below:boolean;width:number}|null>(null);
+ const [preview,setPreview]=useState<{artist:Artist;left:number;top:number;below:boolean;width:number;maxHeight:number}|null>(null);
  const activeName=useRef<HTMLElement|null>(null);
- const measureCanvas=useRef<HTMLCanvasElement|null>(null);
- function previewPosition(element:HTMLElement,artist:Artist){
+ function previewPosition(element:HTMLElement){
   const rect=element.getBoundingClientRect();
-  if(!measureCanvas.current)measureCanvas.current=document.createElement('canvas');
-  const context=measureCanvas.current.getContext('2d');
-  if(context)context.font='10px "Press Start 2P", monospace';
-  const nameWidth=context?.measureText(artist.name).width??[...artist.name].length*10;
-  // Include the portrait, gap, metal frame and name-screen padding.
-  const contentWidth=Math.ceil(nameWidth+152);
-  const width=Math.min(window.innerWidth-24,Math.max(296,window.innerWidth<=700?Math.min(440,contentWidth):contentWidth));
-  return {left:Math.max(12,Math.min(rect.left,window.innerWidth-width-12)),top:rect.top>260?rect.top-12:rect.bottom+12,below:rect.top<=260,width};
+  const viewportWidth=document.documentElement.clientWidth;
+  const availableBelow=window.innerHeight-rect.bottom;
+  const below=rect.top<210&&availableBelow>rect.top;
+  const width=Math.min(400,viewportWidth-24);
+  const left=Math.max(12,Math.min(rect.left+(rect.width-width)/2,viewportWidth-width-12));
+  const top=below?Math.max(12,rect.bottom+10):Math.min(window.innerHeight-12,rect.top-10);
+  const visible=rect.bottom>0&&rect.top<window.innerHeight;
+  const maxHeight=visible?Math.max(0,(below?window.innerHeight-top:top)-12):0;
+  return {left,top,below,width,maxHeight};
  }
- useEffect(()=>{let active=true;const sync=()=>{if(active&&activeName.current)setPreview(current=>current?{...current,...previewPosition(activeName.current!,current.artist)}:null);};window.addEventListener('scroll',sync,true);window.addEventListener('resize',sync);document.fonts.ready.then(sync);return ()=>{active=false;window.removeEventListener('scroll',sync,true);window.removeEventListener('resize',sync);};},[]);
- function showPreview(artist:Artist,element:HTMLElement){activeName.current=element;setPreview({artist,...previewPosition(element,artist)});}
+ useEffect(()=>{
+  const sync=()=>{
+   const element=activeName.current;if(!element)return;
+   const position=previewPosition(element);
+   setPreview(current=>current?{...current,...position}:null);
+  };
+  window.addEventListener('scroll',sync,true);window.addEventListener('resize',sync);
+  return ()=>{window.removeEventListener('scroll',sync,true);window.removeEventListener('resize',sync);};
+ },[]);
+ function showPreview(artist:Artist,element:HTMLElement){activeName.current=element;setPreview({artist,...previewPosition(element)});}
  function hidePreview(){activeName.current=null;setPreview(null);}
- const previewTags=preview?preview.artist.tags.split(/[,;#]+/).map(tag=>tag.trim()).filter(Boolean):[];
- return <><div className="artist-name-flow" data-ratings-visible={showRatings} aria-label="Имена в архиве">{artists.map(artist=><span key={artist.id} className="artist-name-item"><a className="artist-name-link" data-rating={showRatings?artist.rating||'A':'none'} href={artist.url} target="_blank" rel="noopener noreferrer" onMouseEnter={event=>showPreview(artist,event.currentTarget)} onMouseLeave={hidePreview} onFocus={event=>showPreview(artist,event.currentTarget)} onBlur={hidePreview}>{artist.name}</a>{showLocalAdmin&&<a className="artist-name-edit" href={`${adminUrl}/?edit=${encodeURIComponent(artist.id)}`} aria-label={`Редактировать ${artist.name}`} title="Редактировать запись"><Pencil size={15} aria-hidden="true"/></a>}</span>)}</div>
- {preview&&createPortal(<div key={preview.artist.id} className={'artist-name-preview'+(preview.below?' is-below':'')} data-rating={showRatings?preview.artist.rating||'A':'none'} data-kind={preview.artist.kind||'artist'} style={{...cardMaterial(preview.artist.id),left:preview.left,top:preview.top,width:preview.width}} aria-hidden="true"><div className="artist-name-preview-image"><span>{preview.artist.name.slice(0,1)}</span>{preview.artist.image&&<img src={preview.artist.image} alt="" referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.display='none';}}/>}</div><div className="artist-name-preview-details"><PreviewNameScreen key={preview.artist.id} name={preview.artist.name}/><div className="artist-name-preview-tags">{showRatings&&<span className="artist-name-preview-rating">{preview.artist.rating||'A'}</span>}<span className="artist-name-preview-kind">{preview.artist.kind==='collective'?'Проект':preview.artist.kind==='media'?'Медиа':'Артист'}</span>{previewTags.map((tag,index)=><span key={`${tag}-${index}`}>{tag}</span>)}{(preview.artist.section==='world'||preview.artist.section==='runet')&&<span className="artist-name-preview-region" title={preview.artist.section==='world'?'США':'СССР'}><img src={preview.artist.section==='world'?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt={preview.artist.section==='world'?'США':'СССР'}/></span>}</div></div>
- <DossierInstruments id={preview.artist.id} preview/>
- </div>,document.body)}
+ const artist=preview?.artist;
+ const previewTags=artist?.tags.split(/[,;#]+/).map(tag=>tag.trim()).filter(Boolean)??[];
+ const previewKind=artist?.kind==='collective'?'Проект':artist?.kind==='media'?'Медиа':'Артист';
+ return <><div className="artist-name-flow" data-ratings-visible={showRatings} aria-label="Имена в архиве">{artists.map(entry=><span key={entry.id} className="artist-name-item"><a className="artist-name-link" data-rating={showRatings?entry.rating||'A':'none'} href={entry.url} target="_blank" rel="noopener noreferrer" onMouseEnter={event=>showPreview(entry,event.currentTarget)} onMouseLeave={hidePreview} onFocus={event=>showPreview(entry,event.currentTarget)} onBlur={hidePreview}>{entry.name}</a>{showLocalAdmin&&<a className="artist-name-edit" href={`${adminUrl}/?edit=${encodeURIComponent(entry.id)}`} aria-label={`Редактировать ${entry.name}`} title="Редактировать запись"><Pencil size={15} aria-hidden="true"/></a>}</span>)}</div>
+ {preview&&artist&&preview.maxHeight>=90&&createPortal(
+  <div key={artist.id} className={'artist-name-preview'+(preview.below?' is-below':'')} data-rating={showRatings?artist.rating||'A':'none'}
+   data-short={preview.maxHeight<170||undefined}
+   style={{left:preview.left,top:preview.top,width:preview.width,maxHeight:preview.maxHeight}} aria-hidden="true">
+   <CabinetShell/>
+   <div className="artist-name-preview-image">
+    <span>{artist.name.slice(0,1)}</span>
+    {artist.image&&<img src={artist.image} alt="" referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.display='none';}}/>}
+   </div>
+   <div className="artist-name-preview-details">
+    <div className="artist-name-preview-heading">
+     <span>Досье</span>
+     <i/>
+     {(artist.section==='world'||artist.section==='runet')&&<ArtistRegionBadge section={artist.section}/>}
+    </div>
+    <div className="artist-name-preview-screen">
+     <strong className="artist-name-preview-name">{artist.name}</strong>
+     <div className="artist-name-preview-tags">
+      <span>{previewKind}</span>
+      {showRatings&&<span className="artist-name-preview-rating">{artist.rating||'A'}</span>}
+      {previewTags.map((tag,index)=><span key={`${tag}-${index}`}>{tag}</span>)}
+     </div>
+    </div>
+    <DossierInstruments id={artist.id} preview/>
+   </div>
+  </div>,document.body)}
  </>;
 }
 
 function CatalogSearch({query,onChange,onReset,resetDisabled}:{query:string;onChange:(value:string)=>void;onReset:()=>void;resetDisabled:boolean}){
- const input=useRef<HTMLInputElement>(null);
- return <div className="input-search">
- {query?<button type="button" className="catalog-search-clear" aria-label="Очистить поиск" title="Очистить поиск" onClick={()=>{onChange('');input.current?.focus();}}><X size={20} aria-hidden="true"/></button>:<Search size={17} aria-hidden="true"/>}
- <input ref={input} aria-label="Поиск записи" placeholder="Поиск" value={query} onChange={event=>onChange(event.target.value)}/>
- <button type="button" className="catalog-reset catalog-search-reset" aria-label="Сбросить настройки каталога" title="Сбросить поиск и настройки каталога" disabled={resetDisabled} onClick={onReset}><RotateCcw size={18} aria-hidden="true"/></button>
- </div>;
+ return <ArchiveSearch value={query} onChange={onChange} onReset={onReset} resetDisabled={resetDisabled} resetLabel="Сбросить поиск и настройки каталога"/>;
 }
 
-export default function Atlas({initial,initialSections=defaultSections}:{initial:Artist[];initialSections?:Section[]}){
+export default function Atlas({initial,initialSections=defaultSections,onHeroImageState}:{initial:Artist[];initialSections?:Section[];onHeroImageState?:(state:ImageReadiness)=>void}){
 const [data,setData]=useState(initial),[sections,setSections]=useState<Section[]>(initialSections),[error,setError]=useState('');
 async function refresh(){try{const r=await fetch(catalogUrl,{cache:'no-store'});const d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d.artists);setSections(d.sections);setError('');}catch{setError('Связь с архивом потеряна. Показаны последние доступные досье.');}}
 useEffect(()=>{const onFocus=()=>refresh();window.addEventListener('focus',onFocus);return ()=>window.removeEventListener('focus',onFocus);},[]);
-const [section,setSection]=useState('all'),[q,setQ]=useState(''),[view,setView]=useState('grid'),[kind,setKind]=useState('all'),[rating,setRating]=useState('all'),[sortMode,setSortMode]=useState<'posting'|'random'>('posting'),[shuffleSeed,setShuffleSeed]=useState(0);
+const [view,setView]=useState<CatalogView>('grid');
+const [{section,kind,rating,q,sortMode,shuffleSeed},setFilters]=useState(defaultCatalogFilters);
+const [requestedPage,setPage]=useState<CatalogPageSelection>(1);
+const updateFilters=useCallback((changes:Partial<typeof defaultCatalogFilters>)=>{
+ setFilters(current=>({...current,...changes}));
+ setPage(current=>current==='all'?current:1);
+},[]);
 const [showRatings,setShowRatings]=useState(true);
-const smokeGridRef=useRef<HTMLDivElement>(null);
-function toggleRatings(){setShowRatings(visible=>!visible);setRating('all');}
+const catalogRef=useRef<HTMLElement>(null);
+const gridRef=useRef<HTMLDivElement>(null);
+const cardGrid=view==='grid'||view==='compact';
+useLayoutEffect(()=>{
+ const catalog=catalogRef.current;
+ if(!catalog)return;
+ // Let the new layout paint before re-enabling the cards' hover transitions.
+ let frame=requestAnimationFrame(()=>{
+  frame=requestAnimationFrame(()=>{catalog.dataset.viewReady='true';});
+ });
+ return()=>{cancelAnimationFrame(frame);delete catalog.dataset.viewReady;};
+},[view]);
+function toggleRatings(){setShowRatings(visible=>!visible);if(rating!=='all')updateFilters({rating:'all'});}
 const [deckZoom,setDeckZoom]=useState(1.1);
 const changeDeckZoom=(step:number)=>setDeckZoom(current=>Math.round(Math.max(.4,Math.min(1.5,current+step))*100)/100);
-const [cardSize,setCardSize]=useState<'sm'|'md'|'lg'>('sm');
-const [listSize,setListSize]=useState<'sm'|'md'|'lg'>('sm');
-useEffect(()=>{
- const mobile=window.matchMedia('(max-width:580px)');
- const normalizeSizes=()=>{
-  if(!mobile.matches)return;
-  setCardSize(size=>size==='md'?'sm':size);
-  setListSize(size=>size==='md'?'sm':size);
- };
- normalizeSizes();mobile.addEventListener('change',normalizeSizes);
- return ()=>mobile.removeEventListener('change',normalizeSizes);
-},[]);
+const [cardSize,setCardSize]=useState<CatalogSize>(defaultCatalogSize);
+const [listSize,setListSize]=useState<CatalogSize>(defaultListSize);
+const artists=useMemo(()=>{
+ const matches=data.filter(a=>(section==='all'||a.section===section)&&(kind==='all'||(a.kind||'artist')===kind)&&(rating==='all'||(a.rating||'A').toUpperCase()===rating)&&matchesArtistSearch(a,q));
+ return sortMode==='random'?matches.sort((a,b)=>orderHash(a.id,shuffleSeed)-orderHash(b.id,shuffleSeed)):matches;
+},[data,section,kind,rating,q,sortMode,shuffleSeed]);
+const pagination=getCatalogPage(artists.length,view==='map'?'all':requestedPage);
+const {page,pageCount,start,end}=pagination;
+const pageArtists=useMemo(()=>artists.slice(start,end),[artists,start,end]);
+// Assign frames in posting order so filtering or shuffling never changes a record's casing.
+const cardFrames=useMemo(()=>view==='grid'?dossierFramesFor(data.map(artist=>artist.id)):undefined,[view,data]);
+const instrumentModels=useMemo(()=>view==='compact'?dossierModelsFor(artists.map(artist=>artist.id)):undefined,[view,artists]);
+useEffect(()=>{setPage(current=>current==='all'?current:Math.min(current,pageCount));},[pageCount]);
 const [controlsOpen,setControlsOpen]=useState(false);
 const controlsToggle=useRef<HTMLButtonElement>(null);
-function changeView(next:string){if(next===view)return;setView(next);setCardSize('sm');setListSize('sm');}
-const catalogIsDefault=section==='all'&&kind==='all'&&rating==='all'&&showRatings&&!q&&cardSize==='sm'&&listSize==='sm'&&sortMode==='posting'&&deckZoom===1.1;
+function changeView(next:CatalogView){if(next===view)return;setView(next);setCardSize(defaultCatalogSize);setListSize(defaultListSize);}
+const catalogIsDefault=(page==='all'||page===1)&&section==='all'&&kind==='all'&&rating==='all'&&showRatings&&!q&&cardSize===defaultCatalogSize&&listSize===defaultListSize&&sortMode==='posting'&&deckZoom===1.1;
 function resetCatalog(){
- setSection('all');setKind('all');setRating('all');setQ('');
+ updateFilters(defaultCatalogFilters);
  setShowRatings(true);
- setCardSize('sm');setListSize('sm');
- setSortMode('posting');setShuffleSeed(0);setDeckZoom(1.1);
+ setCardSize(defaultCatalogSize);setListSize(defaultListSize);
+ setDeckZoom(1.1);
 }
-function sortControls(position:'header'|'footer'){return <div className={'catalog-sort-switch catalog-sort-switch--'+position}><span>СОРТИРОВКА</span><div className="catalog-sort-options" role="radiogroup" aria-label="Порядок отображения"><label className={sortMode==='random'?'active':''} title="Случайный порядок" onClick={()=>{if(sortMode==='random')setShuffleSeed(Math.floor(Math.random()*0xffffffff));}}><input type="radio" name={'catalog-sort-'+position} value="random" checked={sortMode==='random'} onChange={()=>{setSortMode('random');setShuffleSeed(Math.floor(Math.random()*0xffffffff));}}/><Shuffle size={18}/><span className="sr-only">Случайный порядок</span></label><label className={sortMode==='posting'?'active':''} title="Порядок публикации"><input type="radio" name={'catalog-sort-'+position} value="posting" checked={sortMode==='posting'} onChange={()=>setSortMode('posting')}/><ListOrdered size={18}/><span className="sr-only">Порядок публикации</span></label></div></div>;}
-const matchingArtists=data.filter(a=>(section==='all'||a.section===section)&&(kind==='all'||(a.kind||'artist')===kind)&&(rating==='all'||(a.rating||'A').toUpperCase()===rating)&&matchesArtistSearch(a,q));
-const sourceOrder=new Map(data.map((artist,index)=>[artist.id,index]));
-const artists=[...matchingArtists].sort((a,b)=>sortMode==='posting'?(sourceOrder.get(a.id)!-sourceOrder.get(b.id)!):(orderHash(a.id,shuffleSeed)-orderHash(b.id,shuffleSeed)));
-useEffect(()=>{const context=(document as any).modelContext;if(!context?.registerTool)return;const lifecycle=new AbortController();try{Promise.resolve(context.registerTool({name:'filter_artists',description:'Filter the visible artist catalog by name or section.',inputSchema:{type:'object',properties:{query:{type:'string'},section:{type:'string'},kind:{type:'string',enum:['all','artist','media','collective']}},additionalProperties:false},annotations:{readOnlyHint:true},execute(input:any){if(!input||typeof input!=='object'||input.query!==undefined&&typeof input.query!=='string'||input.section!==undefined&&!['all',...sections.map(s=>s.id)].includes(input.section))throw Error('Invalid filter');if(input.kind!==undefined&&!['all','artist','media','collective'].includes(input.kind))throw Error('Invalid kind');setKind(input.kind||'all');setQ(input.query||'');setSection(input.section||'all');return {count:data.filter(a=>(!input.section||input.section==='all'||a.section===input.section)&&(!input.kind||input.kind==='all'||(a.kind||'artist')===input.kind)&&matchesArtistSearch(a,input.query||'')).length};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}return ()=>lifecycle.abort();},[data,sections]);
+function shuffleArtists(){updateFilters({sortMode:'random',shuffleSeed:Math.floor(Math.random()*0xffffffff)});}
+function sortControls(position:'header'|'footer'){return <div className={'catalog-sort-switch catalog-sort-switch--'+position}><span>СОРТИРОВКА</span><div className="catalog-sort-options" role="radiogroup" aria-label="Порядок отображения"><label className={sortMode==='random'?'active':''} title="Случайный порядок"><input type="radio" name={'catalog-sort-'+position} value="random" checked={sortMode==='random'} onClick={()=>{if(sortMode==='random')shuffleArtists();}} onChange={shuffleArtists}/><Shuffle size={18}/><span className="sr-only">Случайный порядок</span></label><label className={sortMode==='posting'?'active':''} title="Порядок публикации"><input type="radio" name={'catalog-sort-'+position} value="posting" checked={sortMode==='posting'} onChange={()=>updateFilters({sortMode:'posting'})}/><ListOrdered size={18}/><span className="sr-only">Порядок публикации</span></label></div></div>;}
+useEffect(()=>{const context=(document as any).modelContext;if(!context?.registerTool)return;const lifecycle=new AbortController();try{Promise.resolve(context.registerTool({name:'filter_artists',description:'Filter the visible artist catalog by name or section.',inputSchema:{type:'object',properties:{query:{type:'string'},section:{type:'string'},kind:{type:'string',enum:['all','artist','media','collective']}},additionalProperties:false},annotations:{readOnlyHint:true},execute(input:any){if(!input||typeof input!=='object'||input.query!==undefined&&typeof input.query!=='string'||input.section!==undefined&&!['all',...sections.map(s=>s.id)].includes(input.section))throw Error('Invalid filter');if(input.kind!==undefined&&!['all','artist','media','collective'].includes(input.kind))throw Error('Invalid kind');updateFilters({kind:input.kind||'all',q:input.query||'',section:input.section||'all'});return {count:data.filter(a=>(!input.section||input.section==='all'||a.section===input.section)&&(!input.kind||input.kind==='all'||(a.kind||'artist')===input.kind)&&matchesArtistSearch(a,input.query||'')).length};}},{signal:lifecycle.signal})).catch(()=>{});}catch{}return ()=>lifecycle.abort();},[data,sections,updateFilters]);
 return <>
-<CommandDeck mode="catalog" total={data.length}/>
-<main>
-<section className="catalog" id="catalog">{error&&<p className="error" role="alert">{error} <button onClick={refresh}>Восстановить связь</button>
+<CommandDeck mode="catalog" total={data.length} onImageState={onHeroImageState}/>
+<main className="catalog-page">
+<section ref={catalogRef} className="catalog catalog-rack" id="catalog" data-view={view}>
+<CabinetShell cornerPlates/>
+<div className="catalog-panel">
+<CabinetShell recessed/>
+<CatalogMarquee pagination={pagination} catalogSize={data.length} onPageChange={setPage} lockPages={view==='map'}/>
+{error&&<p className="error" role="alert">{error} <button onClick={refresh}>Восстановить связь</button>
 </p>}<div className="catalog-controls" onKeyDown={event=>{if(event.key==='Escape'&&controlsOpen&&controlsToggle.current?.getClientRects().length){event.preventDefault();setControlsOpen(false);controlsToggle.current.focus();}}}>
 <div className="search-row catalog-mobile-bar">
-<CatalogSearch query={q} onChange={setQ} onReset={resetCatalog} resetDisabled={catalogIsDefault}/>
+<CatalogSearch query={q} onChange={q=>updateFilters({q})} onReset={resetCatalog} resetDisabled={catalogIsDefault}/>
 <button ref={controlsToggle} type="button" className="catalog-menu-toggle" aria-label={controlsOpen?'Закрыть настройки каталога':'Открыть настройки каталога'} aria-expanded={controlsOpen} aria-controls="catalog-settings" onClick={()=>setControlsOpen(open=>!open)}>{controlsOpen?<X size={22}/>:<Menu size={22}/>}</button>
 </div>
 <div id="catalog-settings" className="catalog-settings" data-open={controlsOpen}>
 <div className="catalog-head">
 <div className="filters">{[['all','Все'],...sections.map(s=>[s.id,s.name])].map(([id,title])=>
-<button key={id} className={section===id?'active':''} onClick={()=>setSection(id)}>{title}<sup>{id==='all'?data.length:data.filter(a=>a.section===id).length}</sup>
+<button key={id} className={section===id?'active':''} onClick={()=>updateFilters({section:id})}>{title}<sup>{id==='all'?data.length:data.filter(a=>a.section===id).length}</sup>
 </button>)}</div>
-<div className="catalog-actions"><div className="catalog-view-controls">{view==='grid'&&<div className="catalog-density" role="group" aria-label="Размер карточек">
-<span>Размер</span>{(['sm','md','lg'] as const).map(value=><button key={value} type="button" className={value==='md'?'catalog-size-md':undefined} aria-label={`Размер карточек: ${value.toUpperCase()}`} aria-pressed={cardSize===value} onClick={()=>setCardSize(value)}>{value.toUpperCase()}</button>)}
+<div className="catalog-actions"><div className="catalog-view-controls">{cardGrid&&<div className="catalog-density" role="group" aria-label="Размер карточек">
+<span>Размер</span>{catalogSizes.map(value=><button key={value} type="button" aria-label={`Размер карточек: ${value.toUpperCase()}`} aria-pressed={cardSize===value} onClick={()=>setCardSize(value)}>{value.toUpperCase()}</button>)}
 </div>}{view==='list'&&<div className="catalog-density" role="group" aria-label="Размер элементов списка">
-<span>Размер</span>{(['sm','md','lg'] as const).map(value=><button key={value} type="button" className={value==='md'?'catalog-size-md':undefined} aria-label={`Размер списка ${value.toUpperCase()}`} aria-pressed={listSize===value} onClick={()=>setListSize(value)}>{value.toUpperCase()}</button>)}
-</div>}{sortControls('header')}<div className="view-switch">{[[Grid2X2,'grid','Карточки-досье'],[Type,'names','Имена'],[List,'list','Реестр'],[Layers3,'deck','Трёхмерная колода'],[Network,'map','Тактическая карта']].map(([Icon,id,label]:any)=>
-<button key={id} aria-label={label} aria-pressed={view===id} className={view===id?'active':''} onClick={()=>changeView(id)}>
+<span>Размер</span>{catalogSizes.map(value=><button key={value} type="button" aria-label={`Размер списка ${value.toUpperCase()}`} aria-pressed={listSize===value} onClick={()=>setListSize(value)}>{value.toUpperCase()}</button>)}
+</div>}{sortControls('header')}<div className="view-switch" role="group" aria-label="Вид каталога">{catalogViews.map(([Icon,id,label])=>
+<button type="button" key={id} aria-label={label} title={label} aria-pressed={view===id} className={view===id?'active':''} onClick={()=>changeView(id)}>
 <Icon size={18}/>
 </button>)}</div></div></div>
 </div>
 <div className="search-row">
-<CatalogSearch query={q} onChange={setQ} onReset={resetCatalog} resetDisabled={catalogIsDefault}/>
+<CatalogSearch query={q} onChange={q=>updateFilters({q})} onReset={resetCatalog} resetDisabled={catalogIsDefault}/>
 {sortControls('footer')}
 <div className="catalog-type-controls">
-<div className="catalog-type-radios" role="radiogroup" aria-label="Тип записей">{[['all','Все'],['artist','Артисты'],['media','Медиа'],['collective','Проекты']].map(([id,label])=><label key={id} className={kind===id?'is-active':''}><input type="radio" name="catalog-kind" value={id} checked={kind===id} onChange={()=>setKind(id)}/><span>{label}</span></label>)}</div>
-<div className="catalog-tag-filter" data-ratings-visible={showRatings}><CatalogRatingToggle visible={showRatings} onToggle={toggleRatings}/>{showRatings?<div className="catalog-type-radios" role="radiogroup" aria-label="Рейтинг тегов">{[['all','Все'],['A','A'],['AA','AA'],['AAA','AAA'],['AAA+','AAA+']].map(([id,label])=><label key={id} className={rating===id?'is-active':''}><input type="radio" name="catalog-rating" value={id} checked={rating===id} onChange={()=>setRating(id)}/><span>{label}</span></label>)}</div>:<small className="catalog-tags-disabled" role="status">ОТКЛЮЧЕНЫ</small>}</div>
+<div className="catalog-type-radios" role="radiogroup" aria-label="Тип записей">{[['all','Все'],['artist','Артисты'],['media','Медиа'],['collective','Проекты']].map(([id,label])=><label key={id} className={kind===id?'is-active':''}><input type="radio" name="catalog-kind" value={id} checked={kind===id} onChange={()=>updateFilters({kind:id})}/><span>{label}</span></label>)}</div>
+<div className="catalog-tag-filter" data-ratings-visible={showRatings}><CatalogRatingToggle visible={showRatings} onToggle={toggleRatings}/>{showRatings?<div className="catalog-type-radios" role="radiogroup" aria-label="Рейтинг тегов">{[['all','Все'],['A','A'],['AA','AA'],['AAA','AAA'],['AAA+','AAA+']].map(([id,label])=><label key={id} className={rating===id?'is-active':''}><input type="radio" name="catalog-rating" value={id} checked={rating===id} onChange={()=>updateFilters({rating:id})}/><span>{label}</span></label>)}</div>:<small className="catalog-tags-disabled" role="status">ОТКЛЮЧЕНЫ</small>}</div>
 </div>
- </div></div></div>{view==='names'?<ArtistNameFlow artists={artists} showRatings={showRatings}/>:view==='map'?<ArtistMap artists={artists} sections={sections} showRatings={showRatings}/>:view==='deck'?<ArtistCanvasDeck artists={artists} zoom={deckZoom} onZoomStep={changeDeckZoom} showRatings={showRatings}/>:<div ref={view==='grid'?smokeGridRef:undefined} className={view==='list'?'artist-list':'artist-grid artist-grid--smoke'} data-size={view==='grid'?cardSize:listSize}>{artists.map((a,i)=>
-<article className="artist-card" data-chassis={view==='grid'?dossierChassis(a.id):undefined} data-smoke-id={view==='grid'?a.id:undefined} data-rating={showRatings?a.rating||'A':'none'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id} onPointerMove={trackDossierPointer} onPointerLeave={resetDossierPointer}>
-{view==='grid'&&<DossierCasework/>}
-<div className={'art art-'+i%8}>
-<span className="art-index">{String(i+1).padStart(3,'0')}</span>
-<div className="missing-avatar" role="img" aria-label="Аватарка отсутствует">
-<span aria-hidden="true">×</span>
-</div>{a.image&&<img src={a.image} alt={a.name} loading="lazy" draggable={false} referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";}}/>}{view==='grid'&&(showRatings||a.kind==='collective'||a.kind==='media')&&<div className="dossier-tags">
-{a.kind==='collective'?<span className="record-type record-type--avatar" title="Проект"><UsersRound size={13} aria-hidden="true"/><span className="record-type-label">Проект</span></span>:a.kind==='media'?<span className="record-type record-type--avatar" title="Медиа"><Radio size={13} aria-hidden="true"/><span className="record-type-label">Медиа</span></span>:null}
-{showRatings&&<span className="art-badges">
-<span className={`rating-tag rating-${(a.rating||'A').toLowerCase()}`}>{a.rating||'A'}</span>
-</span>}</div>}
-{showLocalAdmin&&view==='grid'&&<a className="card-edit card-edit--image" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}
-{view==='grid'&&<span className="art-platform-tag" aria-hidden="true"><span className="platform-label"><span className="platform-short">{a.platform==='Instagram'?'IG':a.platform==='Telegram'?'TG':a.platform.slice(0,2)}</span><ArrowUpRight size={13}/></span></span>}
+ </div></div></div>
 </div>
-<div className="card-info">
-{view==='grid'&&(a.section==='world'||a.section==='runet')&&<img className="region-watermark" src={a.section==='world'?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt="" aria-hidden="true" loading="lazy" decoding="async"/>}
+{view==='names'?<ArtistNameFlow key={page} artists={pageArtists} showRatings={showRatings}/>:
+ view==='map'?<ArtistMap key={page} artists={pageArtists} sections={sections} showRatings={showRatings}/>:
+ view==='deck'?<ArtistCanvasDeck artists={pageArtists} startIndex={start} zoom={deckZoom} onZoomStep={changeDeckZoom} showRatings={showRatings}/>:
+ <div ref={view==='compact'?gridRef:undefined} className={view==='list'?'artist-list':'artist-grid'} data-size={cardGrid?cardSize:listSize}>{pageArtists.map((a,i)=>
+<article className="artist-card" data-chassis={instrumentModels?.get(a.id)} data-frame={cardFrames?.get(a.id)} data-rating={showRatings?a.rating||'A':'none'} data-kind={a.kind||'artist'} data-section={a.section} style={cardMaterial(a.id)} key={a.id}>
+{view==='grid'?<span className="dossier-frame" aria-hidden="true"/>:view==='compact'?<DossierCasework/>:null}
+<div className={'art art-'+(start+i)%8} data-vhs-screen={view==='compact'||undefined}>
+<span className="art-index">{String(start+i+1).padStart(3,'0')}</span>
+<ArtistPortrait key={a.image} image={a.image} name={a.name}/>
+{view==='compact'&&<ArtistCardTags artist={a} showRatings={showRatings} variant={view}/>}
+{view==='compact'&&<ArtistRegionBadge section={a.section}/>}
+{showLocalAdmin&&cardGrid&&<a className="card-edit card-edit--image" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}
+</div>
+{view==='grid'&&<ArtistCardTags artist={a} showRatings={showRatings} variant={view}/>}
+{view==='grid'&&<ArtistRegionBadge section={a.section}/>}
+{cardGrid?<ArtistCardCaption name={a.name}/>:<div className="card-info">
 <div>
-<h2 aria-label={a.name}>
-{view==='grid'?<ArtistTicker name={a.name}/>:<ArtistName name={a.name} fitToCard={false}/>}
-</h2>{view==='list'&&<div className="list-tags">{(a.section==='world'||a.section==='runet')&&<span className="list-region-badge" title={a.section==='world'?'Мир':'Рунет'}><img src={a.section==='world'?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt={a.section==='world'?'Мир':'Рунет'} loading="lazy" decoding="async"/></span>}{showRatings&&<span className="list-rating-tag">{a.rating||'A'}</span>}{a.kind==='collective'?<span className="list-kind-tag" title="Проект"><UsersRound size={11} aria-hidden="true"/><span className="list-kind-label">Проект</span></span>:a.kind==='media'?<span className="list-kind-tag" title="Медиа"><Radio size={11} aria-hidden="true"/><span className="list-kind-label">Медиа</span></span>:null}</div>}{view!=='list'&&<p>
-<span className="artist-social">{a.platform} <ArrowUpRight size={14}/>
-</span>
-{a.kind==='collective'?<span className="list-kind-tag"><UsersRound size={11} aria-hidden="true"/>Проект</span>:a.kind==='media'?<span className="list-kind-tag"><Radio size={11} aria-hidden="true"/>Медиа</span>:null}
-</p>}
-</div>{view==='grid'&&<DossierMachine id={a.id}/>}</div>
-{view==='list'&&<><DossierInstruments id={a.id} registry/><span className="list-source-cue" aria-hidden="true"><ArrowUpRight size={14}/></span></>}
-{view!=='deck'&&<a className="card-hit-area" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={"Открыть источник: "+a.name}/>}
-{showLocalAdmin&&view!=='grid'&&<a className="card-edit" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}
-</article>)}{view==='grid'&&<HoverSmoke triggerRef={smokeGridRef} cards/>}</div>}{!artists.length&&view!=='deck'&&<p className="empty">Сигнал не обнаружен. Измените запрос или фильтр.</p>}</section>
-</main>
+<h2 title={a.name}><CardNameScreen name={a.name}/><span className="list-source-cue" aria-hidden="true"><ArrowUpRight size={13}/></span></h2>
+<div className="list-tags">{(a.section==='world'||a.section==='runet')&&<span className="list-region-badge" title={a.section==='world'?'Мир':'Рунет'}><img src={a.section==='world'?'./badges/region-en-eagle-cutout.png':'./badges/region-ru-emblem-cutout.png'} alt={a.section==='world'?'Мир':'Рунет'} loading="lazy" decoding="async"/></span>}{showRatings&&<span className="list-rating-tag"><span className="list-tag-text">{a.rating||'A'}</span></span>}{a.kind==='collective'?<span className="list-kind-tag" title="Проект"><UsersRound size={11} aria-hidden="true"/><span className="list-tag-text">Проект</span></span>:a.kind==='media'?<span className="list-kind-tag" title="Медиа"><Radio size={11} aria-hidden="true"/><span className="list-tag-text">Медиа</span></span>:null}</div>
+</div></div>}
+<a className="card-hit-area" href={a.url} target="_blank" rel="noopener noreferrer" aria-label={"Открыть источник: "+a.name}/>
+{showLocalAdmin&&view==='list'&&<a className="card-edit" aria-label={"Редактировать "+a.name} href={adminUrl+"/?edit="+encodeURIComponent(a.id)+"#catalog"}><Pencil size={15}/></a>}
+</article>)}{view==='compact'&&<CardVhsOverlay key={page} gridRef={gridRef}/>}</div>}{!artists.length&&view!=='deck'&&<p className="empty">Сигнал не обнаружен. Измените запрос или фильтр.</p>}
+</section>
 <ToyotaFooter/>
+</main>
 </>;
 }

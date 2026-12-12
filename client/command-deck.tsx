@@ -1,9 +1,12 @@
 'use client';
 import {useEffect,useRef} from 'react';
-import {ArrowUpRight,ChevronsDown,RotateCw} from 'lucide-react';
+import {ArrowUpRight,ChevronsDown,Contrast,RotateCw} from 'lucide-react';
 import AiConquerLogo from './ai-conquer-logo';
 import HoverSmoke from './hover-smoke';
+import {CabinetShell} from './cabinet-casework';
+import {alternateDesignName,followDesignSection} from './design-switch';
 import {adminUrl,showLocalAdmin} from './config';
+import {observeImagesReadiness,type ImageReadiness} from './image-readiness';
 
 function CommandSignalPanel(){
  const panelRef=useRef<HTMLDivElement>(null);
@@ -73,52 +76,67 @@ function CommandSignalPanel(){
  return <div ref={panelRef} className="command-console-head">
   <span>ГЛАВНОЕ МЕНЮ</span>
   <div className="command-signal" aria-hidden="true">{Array.from({length:15},(_,index)=><i key={index}/>)}</div>
+  <div className="console-cooling" aria-hidden="true"><i/><i/><i/></div>
  </div>;
 }
 
-export default function CommandDeck({mode,total}:{mode:'catalog'|'videos';total:number}){
+export default function CommandDeck({mode,total,onImageState}:{mode:'catalog'|'videos';total:number;onImageState?:(state:ImageReadiness)=>void}){
  const videos=mode==='videos';
  const actionRef=useRef<HTMLAnchorElement>(null);
- return <header className="command-deck" aria-label="Главное меню архива">
-  <div className="command-monitor">
-   <div className="command-screen-bezel">
-    <div className="command-screen">
-     <img className="command-map" src="./radar-world-red.webp" alt="" aria-hidden="true" fetchPriority="high"/>
-     <div className="command-sweep-field" aria-hidden="true">
-      <div className="command-sweep-window">
-       <div className="command-scan"/>
-       <div className="command-battle-sweep">
-        <div className="command-battle-scene">
-         <img className="command-battlefield" src="./radar-battlefield.webp" alt="" decoding="async" fetchPriority="low"/>
-         <div className="command-battle-landmarks">
-          <div className="command-landmark command-liberty">
-           <img src="./radar-landmarks.webp" alt="" decoding="async"/>
-          </div>
-          <div className="command-landmark command-msu">
-           <img src="./radar-landmarks.webp" alt="" decoding="async"/>
-          </div>
+ const deckRef=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  if(!deckRef.current||!onImageState)return;
+  return observeImagesReadiness(Array.from(deckRef.current.querySelectorAll('img')),onImageState);
+ },[onImageState]);
+ useEffect(()=>{
+  const deck=deckRef.current;if(!deck)return;
+  let visible=true;
+  const update=()=>deck.toggleAttribute('data-animation-paused',document.hidden||!visible);
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();});
+  observer.observe(deck);document.addEventListener('visibilitychange',update);update();
+  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);};
+ },[]);
+ return <header ref={deckRef} className="command-deck" aria-label="Главное меню архива">
+  <div className="command-monitor"><div className="command-monitor-assembly">
+   <img className="command-monitor-frame" src="./textures/command-monitor-armored.webp" alt="" fetchPriority="high"/>
+   <div className="command-screen">
+    <img className="command-map" src="./radar-world-red.webp" alt="" aria-hidden="true" fetchPriority="high"/>
+    <div className="command-sweep-field" aria-hidden="true">
+     <div className="command-sweep-window">
+      <div className="command-scan"/>
+      <div className="command-battle-sweep">
+       <div className="command-battle-scene">
+        <img className="command-battlefield" src="./radar-battlefield.webp" alt="" decoding="async" fetchPriority="high"/>
+        <div className="command-battle-landmarks">
+         <div className="command-landmark command-liberty">
+          <img src="./radar-landmarks.webp" alt="" decoding="async"/>
+         </div>
+         <div className="command-landmark command-msu">
+          <img src="./radar-landmarks.webp" alt="" decoding="async"/>
          </div>
         </div>
        </div>
-       <div className="command-radar"/>
       </div>
-     </div>
-     <HoverSmoke triggerRef={actionRef}/>
-     <div className="command-screen-content">
-      <AiConquerLogo/>
-      <strong className="command-screen-caption">{videos?'АРХИВ РАБОТ':'АРТИСТЫ · ПРОЕКТЫ · МЕДИА'}</strong>
-     </div>
-     <div className="command-screen-action">
-      <a ref={actionRef} href={videos?'#video-archive':'#catalog'}>
-       {videos?'К ЛЕНТЕ РАБОТ':'К КАТАЛОГУ'} <ChevronsDown size={16} aria-hidden="true"/>
-      </a>
+      <div className="command-radar"/>
      </div>
     </div>
+    <HoverSmoke triggerRef={actionRef}/>
+    <div className="command-screen-content">
+     <AiConquerLogo hero/>
+     <strong className="command-screen-caption">{videos?'АРХИВ РАБОТ':'АРТИСТЫ · ПРОЕКТЫ · МЕДИА'}</strong>
+    </div>
+    <div className="command-screen-action">
+     <a ref={actionRef} href={videos?'#video-archive':'#catalog'}>
+      <span className="command-action-lamps" aria-hidden="true"><i/><i/><i/></span>
+      <span className="command-action-label">{videos?'К ЛЕНТЕ РАБОТ':'К КАТАЛОГУ'}</span>
+      <span className="command-action-key" aria-hidden="true"><ChevronsDown size={17}/></span>
+     </a>
+    </div>
    </div>
-   <div className="command-monitor-base" aria-hidden="true"/>
-  </div>
-  <div className="command-cable-channel" aria-hidden="true"/>
+  </div></div>
+  <div className="command-cable-link" aria-hidden="true"/>
   <aside className="command-console">
+   <CabinetShell/>
    <CommandSignalPanel/>
    <nav className="command-menu" aria-label="Разделы сайта">
     <a className={!videos?'is-active':''} aria-label="ИИ-артисты и медиа" aria-current={!videos?'page':undefined} href="#catalog">
@@ -133,6 +151,10 @@ export default function CommandDeck({mode,total}:{mode:'catalog'|'videos';total:
      <span className="command-menu-channel" aria-hidden="true">03</span>
      <span className="command-menu-label">КУРАТОРСКАЯ</span><ArrowUpRight size={14} aria-hidden="true"/>
     </a>}
+    <a ref={followDesignSection} href="./brutalist.html" className="command-menu-design" aria-label={`Переключиться на дизайн «${alternateDesignName}»`}>
+     <span className="command-menu-channel" aria-hidden="true"><Contrast size={12}/></span>
+     <span className="command-menu-label">{alternateDesignName}</span><ArrowUpRight size={14} aria-hidden="true"/>
+    </a>
    </nav>
    <div className="command-console-readout">
     <span className="command-console-readout-label"><span className="command-console-readout-title">{videos?'КАНАЛ / 02':'АРХИВ / 01'}</span><span className="command-console-update"><RotateCw size={12} aria-hidden="true"/>ОБНОВЛЕНИЕ</span></span>
